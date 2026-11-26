@@ -16,6 +16,9 @@ export function ProductImageCropper({ file, onCancel, onApply, onError }: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  // The preview keeps 640 logical units, but its backing store matches the screen's
+  // pixel density (capped at 2×) so high-density displays are not upscaled and blurry.
+  const [pixelRatio] = useState(() => Math.min(2, Math.max(1, window.devicePixelRatio || 1)));
   const saving = useRef(false);
   const active = useRef(true);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -70,6 +73,7 @@ export function ProductImageCropper({ file, onCancel, onApply, onError }: {
     if (!target || !working) return;
     const context = target.getContext('2d')!;
     const { scale, left, top } = fit(working);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     context.clearRect(0, 0, 640, 640);
     context.drawImage(working, left, top, working.width * scale, working.height * scale);
     if (!squareCrop) return;
@@ -85,7 +89,7 @@ export function ProductImageCropper({ file, onCancel, onApply, onError }: {
     context.strokeStyle = '#ffffff'; context.lineWidth = 2; context.strokeRect(box.x, box.y, box.size, box.size);
     context.fillStyle = '#ffffff';
     for (const [x, y] of [[box.x, box.y], [box.x + box.size, box.y], [box.x, box.y + box.size], [box.x + box.size, box.y + box.size]]) context.fillRect(x - 7, y - 7, 14, 14);
-  }, [working, zoom, position, squareCrop]);
+  }, [working, zoom, position, squareCrop, pixelRatio]);
   const changeZoom = (step: number) => { if (saving.current) return; setSquareCrop(true); setZoom(value => Math.max(1, Math.min(5, Math.round((value + step) * 10) / 10))); };
   const rotate = (quarterTurns: number) => { if (saving.current) return; setRotation(value => (value + quarterTurns * 90 + 360) % 360); setPosition({ x: 0.5, y: 0.5 }); };
   const prepare = async () => {
@@ -120,7 +124,7 @@ export function ProductImageCropper({ file, onCancel, onApply, onError }: {
         <button type="button" disabled={busy} aria-pressed={squareCrop} onClick={() => setSquareCrop(true)}>Square crop</button>
       </div>
       <div className="product-crop-stage">
-        <canvas ref={canvas} width={640} height={640} aria-label={squareCrop ? 'Square crop preview. Drag to move the crop, scroll or pinch to zoom.' : 'Full image preview'} tabIndex={0}
+        <canvas ref={canvas} width={640 * pixelRatio} height={640 * pixelRatio} aria-label={squareCrop ? 'Square crop preview. Drag to move the crop, scroll or pinch to zoom.' : 'Full image preview'} tabIndex={0}
           onWheel={event => { if (squareCrop && !saving.current) setZoom(value => Math.max(1, Math.min(5, value * Math.exp(-event.deltaY * 0.002)))); }}
           onKeyDown={event => {
             if (saving.current || !squareCrop) return;

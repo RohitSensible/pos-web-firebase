@@ -332,7 +332,7 @@ export async function uploadMasterImage(db, bucket, kind, outletId, documentId, 
     if (!Buffer.isBuffer(bytes) || !bytes.length)
         throw new ImageStorageError(400, 'Choose an image before uploading.');
     if (kind === 'products' && bytes.length > PRODUCT_IMAGE_MAX_BYTES)
-        throw new ImageStorageError(413, 'Product images must be 25 KB or smaller.');
+        throw new ImageStorageError(413, 'Product images must be 30 KB or smaller.');
     const detectedType = detectImage(bytes);
     if (declaredType !== detectedType)
         throw new ImageStorageError(415, 'The image content does not match its declared file type.');

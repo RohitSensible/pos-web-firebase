@@ -1,5 +1,7 @@
 import '../src/index.css';
-import { decodeProductImage, processProductImage, PRODUCT_IMAGE_TARGET_BYTES, PRODUCT_IMAGE_MAX_BYTES, productImageSizeLabel } from '../src/pages/productImageProcessing.ts';
+import { decodeProductImage, processProductImage, PRODUCT_IMAGE_TARGET_BYTES, PRODUCT_IMAGE_MAX_BYTES, productImageSizeLabel,
+  isJpegBytes, nextProductImageSize, PRODUCT_IMAGE_MIN_QUALITY, PRODUCT_IMAGE_START_QUALITY,
+  PRODUCT_IMAGE_WEBP_MIN_QUALITY, detectProductImageType, canEncodeWebp } from '../src/pages/productImageProcessing.ts';
 
 const assert = (value: unknown, message: string) => { if (!value) throw new Error(message); };
 const measurements: unknown[] = [];
@@ -48,8 +50,11 @@ void (async () => {
     assert(output.width <= width && output.height <= height, `${name}: never upscaled`);
     assert(Math.max(output.width, output.height) >= Math.min(256, Math.max(width, height)), `${name}: minimum usable resolution retained`);
     assert(processed.size <= PRODUCT_IMAGE_MAX_BYTES, 'Safety bound');
-    assert(processed.type === 'image/jpeg', 'Every source becomes a JPEG for the Android POS');
-    if (source.type === 'image/jpeg' && source.size <= PRODUCT_IMAGE_TARGET_BYTES) assert(processed === source, 'Small JPEG original is reused byte-for-byte');
+    assert(['image/webp', 'image/jpeg'].includes(processed.type) && await detectProductImageType(processed) === processed.type,
+      'Every output is a real WebP or JPEG whose bytes match its declared type');
+    if (source.size <= PRODUCT_IMAGE_TARGET_BYTES && (source.type === 'image/jpeg' || source.type === 'image/webp')) {
+      assert(processed === source, 'Small JPEG/WebP original is reused byte-for-byte');
+    } else assert(processed.type === 'image/webp', 'Re-encoded output is WebP where the browser can encode it');
     const decoded = document.createElement('canvas'); decoded.width = output.width; decoded.height = output.height;
     const dctx = decoded.getContext('2d')!; dctx.drawImage(output, 0, 0);
     if (alpha) { const corner = dctx.getImageData(0, 0, 1, 1).data; assert(corner[3] === 255 && [0, 1, 2].every(channel => corner[channel]! >= 240), 'Transparent corners become white'); }
@@ -73,5 +78,111 @@ void (async () => {
     const caption = document.createElement('p'); caption.textContent = `${source.size} → ${processed.size} bytes · ${output.width}×${output.height} · ${productImageSizeLabel(processed)}`; article.append(caption); gallery.append(article);
     bitmap.close(); output.close();
   }
-  results.textContent = JSON.stringify({ passed: ['Proportions, transparency, reuse, JPEG output for every source format, hard 25 KB limit, and display decoding'], measurements });
+  assert(PRODUCT_IMAGE_MAX_BYTES === 30 * 1024, 'Shared product image limit is 30 KiB');
+
+  // Byte-guided resize step: sqrt of the measured overshoot × 0.97, bounded to 3–15%.
+  assert(nextProductImageSize(1000, PRODUCT_IMAGE_MAX_BYTES * 4, 256) === 750, 'Large overshoot is capped at a 25% step');
+  assert(PRODUCT_IMAGE_MIN_QUALITY === 0.65 && PRODUCT_IMAGE_WEBP_MIN_QUALITY === 0.3 && PRODUCT_IMAGE_START_QUALITY === 0.9,
+    'Quality ranges: WebP 0.30–0.90, JPEG fallback 0.65–0.90');
+  assert(await canEncodeWebp(), 'Chrome encodes WebP, so it is the output format here');
+  const tinyStep = nextProductImageSize(1000, PRODUCT_IMAGE_MAX_BYTES + 1, 256);
+  assert(tinyStep <= 970 && tinyStep >= 965, 'Tiny overshoot still shrinks by at least 3%');
+  assert(nextProductImageSize(1000, PRODUCT_IMAGE_MAX_BYTES * 1.21, 256) === 881, 'Moderate overshoot uses the byte-guided estimate');
+  assert(nextProductImageSize(260, PRODUCT_IMAGE_MAX_BYTES * 4, 256) === 256, 'Resizing never goes below the minimum');
+  assert(nextProductImageSize(20, PRODUCT_IMAGE_MAX_BYTES + 1, 10) === 19, 'Every step shrinks by at least one pixel');
+
+  // Small files labelled as JPEG by their extension: real WebP bytes are kept unchanged
+  // but relabelled WebP (so the backend accepts them); PNG bytes are re-encoded to WebP.
+  const flat = document.createElement('canvas'); flat.width = 400; flat.height = 300;
+  const flatContext = flat.getContext('2d')!; flatContext.fillStyle = '#ffffff'; flatContext.fillRect(0, 0, 400, 300);
+  flatContext.fillStyle = '#c0392b'; flatContext.fillRect(100, 60, 200, 180);
+  // Count pixel writes: processing draws and encodes only; it never rewrites pixels.
+  let pixelWrites = 0;
+  const realPutImageData = CanvasRenderingContext2D.prototype.putImageData;
+  CanvasRenderingContext2D.prototype.putImageData = function(...args: Parameters<CanvasRenderingContext2D['putImageData']>) {
+    pixelWrites++; return realPutImageData.apply(this, args as never);
+  } as CanvasRenderingContext2D['putImageData'];
+  for (const [type, name] of [['image/webp', 'small.jpeg'], ['image/png', 'small.jpg']] as const) {
+    const blob = await new Promise<Blob>(resolve => flat.toBlob(value => resolve(value!), type, 0.9));
+    assert(blob.type === type && blob.size <= PRODUCT_IMAGE_MAX_BYTES, `${type} fixture fits the limit`);
+    const disguised = new File([blob], name, { type: 'image/jpeg' });
+    assert(!await isJpegBytes(disguised), `${type} bytes are not detected as JPEG`);
+    const bitmap = await decodeProductImage(disguised);
+    const result = await processProductImage(bitmap, { x: 0, y: 0, size: 400, width: 400, height: 300 }, disguised); bitmap.close();
+    assert(result.type === 'image/webp' && await detectProductImageType(result) === 'image/webp', `Small ${type} labelled JPEG becomes a correctly labelled WebP`);
+    const same = new Uint8Array(await result.arrayBuffer()), original = new Uint8Array(await blob.arrayBuffer());
+    if (type === 'image/webp') assert(same.length === original.length && same.every((byte, i) => byte === original[i]), 'Small real WebP is kept byte-for-byte');
+    else assert(result !== disguised && same.length !== original.length, 'PNG bytes are re-encoded, never reused');
+    const decoded = await decodeProductImage(result);
+    assert(decoded.width === 400 && decoded.height === 300, `${type}: simple image keeps its native dimensions`); decoded.close();
+  }
+  assert(pixelWrites === 0, 'Native-size processing never rewrites pixels');
+  const realJpeg = await file(flat, 'image/jpeg');
+  assert(await isJpegBytes(realJpeg) && realJpeg.size <= PRODUCT_IMAGE_TARGET_BYTES, 'Real JPEG fixture fits the limit');
+  const realBitmap = await decodeProductImage(realJpeg);
+  assert(await processProductImage(realBitmap, { x: 0, y: 0, size: 400, width: 400, height: 300 }, realJpeg) === realJpeg, 'Real small JPEG is still reused byte-for-byte');
+  realBitmap.close();
+
+  // Photo-like source: gradient, many soft overlapping shapes and fine grain, saved as
+  // lossy WebP but labelled .jpeg, like many images downloaded from search results.
+  const photo = document.createElement('canvas'); photo.width = 495; photo.height = 340;
+  const photoContext = photo.getContext('2d')!;
+  const gradient = photoContext.createLinearGradient(0, 0, 495, 340);
+  gradient.addColorStop(0, '#7a3b12'); gradient.addColorStop(0.5, '#d99a4e'); gradient.addColorStop(1, '#f3dcb0');
+  photoContext.fillStyle = gradient; photoContext.fillRect(0, 0, 495, 340);
+  let photoSeed = 7;
+  const random = () => (photoSeed = (Math.imul(photoSeed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 260; i++) {
+    photoContext.fillStyle = `hsla(${20 + random() * 30}, ${40 + random() * 40}%, ${25 + random() * 50}%, 0.55)`;
+    photoContext.beginPath(); photoContext.ellipse(random() * 495, random() * 340, 4 + random() * 40, 3 + random() * 25, random() * Math.PI, 0, Math.PI * 2); photoContext.fill();
+  }
+  const grain = photoContext.getImageData(0, 0, 495, 340);
+  for (let i = 0; i < grain.data.length; i += 4) {
+    const noise = (random() - 0.5) * 46;
+    for (let channel = 0; channel < 3; channel++) grain.data[i + channel] = Math.max(0, Math.min(255, grain.data[i + channel]! + noise));
+  }
+  photoContext.putImageData(grain, 0, 0);
+  const photoBlob = await new Promise<Blob>(resolve => photo.toBlob(value => resolve(value!), 'image/webp', 0.9));
+  assert(photoBlob.type === 'image/webp' && photoBlob.size > PRODUCT_IMAGE_MAX_BYTES, 'Photo fixture is a WebP larger than the limit');
+  const photoSource = new File([photoBlob], 'Chicken.jpeg', { type: 'image/jpeg' });
+  // Record every output encode (ignoring the 1×1 WebP capability probe) to verify the
+  // quality range and resize steps actually used.
+  const encodes: { width: number; quality: number; size: number }[] = [];
+  const realToBlob = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function(callback, type, quality) {
+    const width = this.width;
+    realToBlob.call(this, blob => { if (blob && type === 'image/webp' && width > 1) encodes.push({ width, quality: quality ?? -1, size: blob.size }); callback(blob); }, type, quality);
+  };
+  pixelWrites = 0; // ignore the fixture's own grain write above
+  const photoBitmap = await decodeProductImage(photoSource);
+  let photoOutput: File;
+  try { photoOutput = await processProductImage(photoBitmap, { x: 0, y: 0, size: 495, width: 495, height: 340 }, photoSource); }
+  finally { HTMLCanvasElement.prototype.toBlob = realToBlob; photoBitmap.close(); CanvasRenderingContext2D.prototype.putImageData = realPutImageData; }
+  assert(pixelWrites === 0, 'Downscaled photo is not sharpened or otherwise rewritten after resampling');
+  assert(photoOutput !== photoSource && photoOutput.type === 'image/webp' && await detectProductImageType(photoOutput) === 'image/webp', 'Large photo is re-encoded as a real WebP');
+  assert(!await isJpegBytes(photoOutput), 'WebP output is not mislabelled JPEG');
+  assert(photoOutput.size > 0 && photoOutput.size <= PRODUCT_IMAGE_MAX_BYTES, 'Photo output never exceeds 30,720 bytes');
+  assert(encodes.length > 0 && encodes.every(entry => entry.quality >= PRODUCT_IMAGE_WEBP_MIN_QUALITY && entry.quality <= PRODUCT_IMAGE_START_QUALITY),
+    'Every encode stays within the 0.30–0.90 WebP quality range');
+  assert(encodes.every(entry => Math.abs(entry.quality * 100 - Math.round(entry.quality * 100)) < 1e-9), 'Quality is searched in whole percents');
+  const chosen = encodes.filter(entry => entry.size === photoOutput.size).at(-1);
+  assert(chosen && chosen.quality >= PRODUCT_IMAGE_WEBP_MIN_QUALITY, 'Chosen encoding respects the quality floor');
+  const widths = [...new Set(encodes.map(entry => entry.width))];
+  for (let i = 1; i < widths.length; i++) {
+    assert(widths[i]! < widths[i - 1]! && widths[i]! >= Math.floor(widths[i - 1]! * 0.75), 'Each resize shrinks by at most 25%');
+    const floorAtPrevious = encodes.find(entry => entry.width === widths[i - 1] && entry.quality === PRODUCT_IMAGE_WEBP_MIN_QUALITY);
+    assert(floorAtPrevious && floorAtPrevious.size > PRODUCT_IMAGE_MAX_BYTES, 'Dimensions shrink only after the quality floor does not fit');
+  }
+  const photoDecoded = await decodeProductImage(photoOutput);
+  assert(photoDecoded.width >= 256 && photoDecoded.width <= 495 && Math.abs(photoDecoded.width / photoDecoded.height - 495 / 340) < 0.01,
+    'Photo keeps proportions, is never enlarged and respects the minimum size');
+  const photoMeasurement = { inputBytes: photoSource.size, outputBytes: photoOutput.size, dimensions: `${photoDecoded.width}x${photoDecoded.height}`,
+    quality: Number(chosen!.quality.toFixed(3)), sizesTried: widths };
+  photoDecoded.close();
+  results.textContent = JSON.stringify({ passed: ['Proportions, transparency, reuse, WebP output (real bytes) for every source format, hard 30 KB limit, and display decoding',
+    'Byte-guided resize steps are bounded to 3–25% and always progress',
+    'Small real WebP labelled JPEG is kept byte-for-byte and relabelled; PNG is re-encoded to WebP at native size; real small JPEGs are still reused',
+    'Photo-like WebP over the limit fits 30 KiB as a real WebP, whole-percent quality 0.30–0.90, resizing only after the quality floor fails',
+    'No sharpening or pixel rewriting: output is the resampled source encoded at the highest fitting quality'],
+  measurements, photo: photoMeasurement });
 })().catch(error => { results.textContent = JSON.stringify({ failed: String(error), measurements }); });

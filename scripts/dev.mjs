@@ -10,6 +10,8 @@ const children = new Set();
 const processGroups = process.platform !== 'win32';
 let stopping = false;
 let killTimer;
+// Backend port; override with PORT=3001 npm run dev when 3000 is taken by another app.
+const backendPort = Number(process.env.PORT) || 3000;
 
 function startNpm(args, name) {
   const child = spawn(npm, args, {
@@ -69,7 +71,7 @@ function portAvailable(port) {
 function backendHealthy() {
   return new Promise(resolve => {
     // Probe loopback directly, independently of browser or environment proxies.
-    const request = get('http://127.0.0.1:3000/api/health', response => {
+    const request = get(`http://127.0.0.1:${backendPort}/api/health`, response => {
       response.resume();
       resolve(response.statusCode >= 200 && response.statusCode < 300);
     });
@@ -106,8 +108,8 @@ async function waitForShutdown() {
 }
 
 try {
-  if (!await portAvailable(3000)) {
-    console.error('[DEV] Port 3000 is already in use. Stop the existing backend process, then run npm run dev again.');
+  if (!await portAvailable(backendPort)) {
+    console.error(`[DEV] Port ${backendPort} is already in use. Stop the existing backend process, or pick another port (e.g. PORT=3001 npm run dev).`);
     process.exitCode = 1;
   } else if (!await portAvailable(5173)) {
     console.error('[DEV] Port 5173 is already in use. Stop the existing frontend process, then run npm run dev again.');
@@ -126,7 +128,7 @@ try {
 
     if (!backendReady || stopping) {
       const wasStopped = stopping;
-      if (!wasStopped) console.error('[DEV] Backend did not become ready on port 3000 within 30 seconds.');
+      if (!wasStopped) console.error(`[DEV] Backend did not become ready on port ${backendPort} within 30 seconds.`);
       stopAll('SIGTERM');
       if (!backend.spawnError) await backendExit;
       process.exitCode = wasStopped ? 130 : 1;

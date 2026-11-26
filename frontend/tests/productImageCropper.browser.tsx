@@ -37,12 +37,12 @@ void (async () => {
     for (const type of ['image/png', 'image/jpeg', 'image/webp']) {
       const source = await fixture(w, h, false, type); const bitmap = await decodeProductImage(source);
       const result = await processProductImage(bitmap, cropRegion(w, h, 1, 0.5, 0.5));
-      assert(result.size <= PRODUCT_IMAGE_MAX_BYTES && result.type === 'image/jpeg' && result.name.endsWith('.jpg'), 'Measured JPEG result is within limit');
+      assert(result.size <= PRODUCT_IMAGE_MAX_BYTES && result.type === 'image/webp' && result.name.endsWith('.webp'), 'Measured WebP result is within limit');
       const decoded = await pixels(result); assert(decoded.width === Math.min(w, h) && decoded.height === decoded.width, 'Native square output');
       bitmap.close();
     }
   }
-  passed.push('JPEG, PNG and WebP portrait, landscape and square images decode and crop to square JPEGs within 25 KB');
+  passed.push('JPEG, PNG and WebP portrait, landscape and square images decode and crop to square WebP images within 30 KB');
   const source = await fixture(320, 160); const bitmap = await decodeProductImage(source);
   const left = await pixels(await processProductImage(bitmap, cropRegion(320, 160, 2, 0, 0)));
   const transparent = await pixels(await processProductImage(bitmap, cropRegion(320, 160, 2, 1, 1)));
@@ -86,7 +86,7 @@ void (async () => {
   HTMLCanvasElement.prototype.toBlob = function(callback, type) { callback(new Blob([new Uint8Array(PRODUCT_IMAGE_MAX_BYTES + 1)], { type })); };
   const small = await decodeProductImage(source);
   try {
-    let failed = false; try { await processProductImage(small, cropRegion(320,160,1,0.5,0.5)); } catch (error) { failed = String(error).includes('25 KB'); }
+    let failed = false; try { await processProductImage(small, cropRegion(320,160,1,0.5,0.5)); } catch (error) { failed = String(error).includes('30 KB'); }
     assert(failed, 'Oversized output never silently accepted');
   } finally { HTMLCanvasElement.prototype.toBlob = originalToBlob; small.close(); }
   passed.push('Detail keeps at least 256px; output exceeding safety limit is rejected');
@@ -110,7 +110,7 @@ void (async () => {
     const opaqueImage = await decodeProductImage(new File([labelBlob], 'label.png', { type: 'image/png' }));
     try {
       const jpeg = await processProductImage(opaqueImage, cropRegion(900,900,1,0.5,0.5));
-      assert(jpeg.type === 'image/jpeg' && jpeg.size <= PRODUCT_IMAGE_MAX_BYTES, 'Opaque images use JPEG within 25 KB when WebP encoding is unavailable');
+      assert(jpeg.type === 'image/jpeg' && jpeg.size <= PRODUCT_IMAGE_MAX_BYTES, 'Opaque images use JPEG within 30 KB when WebP encoding is unavailable');
       const bytes = new Uint8Array(await jpeg.arrayBuffer());
       assert(bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255, 'JPEG fallback has real JPEG content');
     } finally { opaqueImage.close(); }
@@ -157,7 +157,7 @@ void (async () => {
   HTMLCanvasElement.prototype.toBlob = encoderBeforeSave;
   releaseEncoding!();
   await waitFor(() => applied, 'direct save completes');
-  assert((applied as unknown as File).size <= PRODUCT_IMAGE_MAX_BYTES, 'Save returns only processed bytes within 25 KB');
+  assert((applied as unknown as File).size <= PRODUCT_IMAGE_MAX_BYTES, 'Save returns only processed bytes within 30 KB');
   const savedBitmap = await decodeProductImage(applied!);
   assert(savedBitmap.width < 160, 'Pinch zoom affects the saved crop'); savedBitmap.close();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); assert(canceled === 1, 'Escape cancels editor');
@@ -175,6 +175,30 @@ void (async () => {
   const rotatedBitmap = await decodeProductImage(applied!);
   assert(rotatedBitmap.height > rotatedBitmap.width, 'Rotate Right turns a landscape image into a portrait saved image'); rotatedBitmap.close();
   passed.push('Prepare Product Image layout: header, aspect choice, zoom readout and rotation');
+
+  // High-density screens: the preview's backing store follows devicePixelRatio (capped at 2×),
+  // while its on-screen size, crop coordinates and saved output stay unchanged.
+  const standardRect = document.querySelector('canvas')!.getBoundingClientRect();
+  assert(document.querySelector('canvas')!.width === 640, 'Standard-density preview keeps a 640px backing store');
+  root.render(<></>); await new Promise(resolve => setTimeout(resolve, 20));
+  Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 3 });
+  try {
+    applied = null; render(source);
+    await waitFor(() => button('Save') && !button('Save')!.disabled, 'decoded high-density crop UI');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const denseCanvas = document.querySelector('canvas')!, denseRect = denseCanvas.getBoundingClientRect();
+    assert(denseCanvas.width === 1280 && denseCanvas.height === 1280, 'High-density preview uses a 2× backing store (capped)');
+    assert(Math.abs(denseRect.width - standardRect.width) < 1 && Math.abs(denseRect.height - standardRect.height) < 1, 'Preview on-screen size is unchanged');
+    // Device pixel (1000, 450) is logical (500, 225): inside the fixture's opaque blue quadrant.
+    // Without the density transform the image would end near device x 616 and this pixel would be empty.
+    const right = denseCanvas.getContext('2d')!.getImageData(1000, 450, 1, 1).data;
+    assert(right[3] === 255 && right[2]! > 200 && right[0]! < 60, 'Preview is drawn across the full high-density backing store');
+    button('Save')!.click(); await waitFor(() => applied, 'high-density save');
+    const denseSaved = await decodeProductImage(applied!);
+    assert((applied as unknown as File).size <= PRODUCT_IMAGE_MAX_BYTES && denseSaved.width === 320 && denseSaved.height === 160,
+      'Saved image is independent of screen density'); denseSaved.close();
+  } finally { delete (window as { devicePixelRatio?: number }).devicePixelRatio; }
+  passed.push('High-density screens get a sharp preview without changing layout, crop or saved output');
   if (location.hash !== '#preview') root.unmount();
   document.getElementById('test-results')!.textContent = JSON.stringify({ passed });
 })().catch(error => { document.getElementById('test-results')!.textContent = JSON.stringify({ failed: String(error), passed }); });

@@ -19,9 +19,9 @@ window.fetch = async (url, init) => {
     bulkUploads++;
     const body = JSON.parse(String(init?.body));
     const bytes = Uint8Array.from(atob(body.base64), char => char.charCodeAt(0));
-    assert(bytes.length > 0 && bytes.length <= PRODUCT_IMAGE_MAX_BYTES, 'Bulk final bytes within 25 KB');
-    assert(body.contentType === 'image/jpeg', 'Bulk uploads JPEG, the format the Android POS displays');
-    assert(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff, 'Bulk bytes are actual JPEG');
+    assert(bytes.length > 0 && bytes.length <= PRODUCT_IMAGE_MAX_BYTES, 'Bulk final bytes within 30 KB');
+    assert(body.contentType === 'image/webp', 'Bulk uploads WebP, which keeps full resolution within the limit');
+    assert(String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP', 'Bulk bytes are actual WebP');
     saved = new File([bytes], filename, { type: body.contentType });
     return Response.json({ success: true, data: { image: filename, results: [{ documentId: 'tea', status: 'saved', message: 'Saved' }] } });
   }
@@ -31,9 +31,9 @@ window.fetch = async (url, init) => {
     uploads++;
     const file = init.body as File;
     assert(file instanceof File && file.size > 0 && file.size <= PRODUCT_IMAGE_MAX_BYTES, 'Only validated compressed output uploaded');
-    assert(file.type === 'image/jpeg' && file.name.endsWith('.jpg'), 'Single uploads JPEG, the format the Android POS displays');
+    assert(file.type === 'image/webp' && file.name.endsWith('.webp'), 'Single uploads WebP, which keeps full resolution within the limit');
     const bytes = new Uint8Array(await file.arrayBuffer());
-    assert(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff, 'Actual encoded JPEG bytes match the MIME type and extension');
+    assert(String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP', 'Actual encoded WebP bytes match the MIME type and extension');
     if (failUpload) return Response.json({ success: false, message: 'Simulated interruption' }, { status: 503 });
     saved = file;
     return Response.json({ success: true, data: { image: filename } });
@@ -81,8 +81,8 @@ void (async () => {
   await waitFor(() => document.querySelector('.action-confirm-button'), 'retry upload confirmation');
   document.querySelector<HTMLButtonElement>('.action-confirm-button')!.click();
   await waitFor(() => image === filename, 'retry saves filename');
-  assert(uploads === 2 && saved!.size <= 25600, 'Retry completes within hard limit');
-  passed.push('Single WebP source compressed to WebP within 25 KB; interrupted upload safely retried');
+  assert(uploads === 2 && saved!.size <= PRODUCT_IMAGE_MAX_BYTES, 'Retry completes within hard limit');
+  passed.push('Single WebP source re-encoded as WebP within 30 KB; interrupted upload safely retried');
   // Remount to discard the local selection preview and exercise authenticated retrieval.
   root.render(<Product key="reload" />);
   await waitFor(() => downloads > 0 && !!document.querySelector<HTMLImageElement>('img')?.naturalWidth, 'saved image downloads and decodes');

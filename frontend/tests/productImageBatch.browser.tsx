@@ -41,12 +41,9 @@ window.fetch = async (url, init) => {
     assert(new Headers(init?.headers).get('X-Image-Token') === 'image-grant', 'Backend grant supplied');
     const body = JSON.parse(String(init?.body)); requests.push(body);
     const encoded = Uint8Array.from(atob(body.base64), value => value.charCodeAt(0));
-    assert(encoded.length > 0 && encoded.length <= 25600, 'Actual processed bytes fit the limit');
-    // PNG sources are uploaded as real JPEG bytes, the format the Android POS displays.
-    assert(body.contentType === 'image/jpeg' && encoded[0] === 0xff && encoded[1] === 0xd8 && encoded[2] === 0xff, 'Uploads are JPEG');
-    // Baseline (SOF0), three colour channels: the same encoding as images the device shows.
-    const frame = encoded.findIndex((value, index) => value === 0xff && [0xc0, 0xc2].includes(encoded[index + 1]!));
-    assert(frame > 0 && encoded[frame + 1] === 0xc0 && encoded[frame + 9] === 3, 'Uploads are baseline RGB JPEGs');
+    assert(encoded.length > 0 && encoded.length <= 30 * 1024, 'Actual processed bytes fit the limit');
+    // PNG sources are uploaded as real WebP bytes, which keep full resolution within the limit.
+    assert(body.contentType === 'image/webp' && String.fromCharCode(...encoded.slice(0, 4)) === 'RIFF' && String.fromCharCode(...encoded.slice(8, 12)) === 'WEBP', 'Uploads are real WebP');
     const decoded = await createImageBitmap(new Blob([encoded], { type: body.contentType })); decoded.close();
     if (!objects.has(body.requestId)) objects.set(body.requestId, `${objects.size + 1}`.padStart(64, '0') + '.png');
     const image = objects.get(body.requestId)!;
