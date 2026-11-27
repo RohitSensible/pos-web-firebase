@@ -1,15 +1,20 @@
 import { createOutletLogoHandler } from './outletLogo.js';
+import { categoryReferenceMap } from '../../shared/categoryReferences.js';
+import { readComboDetails, updateComboDetails } from './comboDetails.js';
+import { createMasterSyncHandler } from './masterSync.js';
 import express from "express";
-import { listOutletServicePoints, createOutletServicePoint, updateOutletServicePoint, deleteOutletServicePoint, assignCategoryServicePoint } from './servicePoints.js';
+import { listOutletServicePoints, createOutletServicePoint, updateOutletServicePoint, deleteOutletServicePoint, deleteAllOutletServicePoints, assignCategoryServicePoint } from './servicePoints.js';
 import { productExportRouter } from './productExportRoutes.js';
 import { createWebUsageGuard } from "./webUsageMiddleware.js";
 import { initializeOutletDailyUsage, operateOutletDailyUsage, DailyUsageError } from "./dailyUsage.js";
+import { createDealerCache, dealerForCode } from "./dealers.js";
+import { grantOutletAccess, isOutletAccessAdmin, lookupOutletAccess } from "./outletAccessAdmin.js";
 import { readOutletMulticounter } from "./multicounter.js";
 import { verifyProductImagePin, requireProductImageAuthorization } from "./productImageAuthorization.js";
 import { verifyTransferPreviewPin } from "./transferPreviewPin.js";
 import { issueTransferAuthorization, transferOutletMasters } from "./masterTransfer.js";
 import { listOutletDevices } from "./devices.js";
-import { listOutletCustomers, createOutletCustomer, updateOutletCustomer } from "./customers.js";
+import { authorizedCustomers, customerDetails, listOutletCustomers, createOutletCustomer, updateOutletCustomer } from "./customers.js";
 import { deleteOutletMaster } from './outletMasterDeletion.js';
 import { listOutletEmployees, createOutletEmployee, updateOutletEmployee } from "./employees.js";
 import { readUserAccount, updateUserAccount, UserAccountError } from "./userAccount.js";
@@ -17,7 +22,8 @@ import { updateOutletProduct } from "./productUpdate.js";
 import { updateProductPrices } from "./productPriceUpdate.js";
 import { saveStockAdjustment } from "./stockAdjustment.js";
 import { loadGoodsReceived, saveGoodsReceived } from './goodsReceived.js';
-import { createOutletSupplier } from './suppliers.js';
+import { loadGoodsReceiptHistory } from './goodsReceiptHistory.js';
+import { createOutletSupplier, updateOutletSupplier } from './suppliers.js';
 import { assignProductImage } from "./productImageAssignments.js";
 import { createOutletPremise, listOutletPremises, updateOutletPremise } from "./premises.js";
 import { ANDROID_TAX_OPTIONS } from "../../shared/androidTaxes.js";
@@ -27,6 +33,8 @@ import { updateCategoryNames, CategoryUpdateError } from "./categoryUpdate.js";
 import { deleteAllOutletRecords, deleteOutletRecord, OutletDeletionError } from "./outletDeletion.js";
 import { createOutletProduct, requireProductOutlet, PRODUCT_UNITS, ProductCreationError } from "./productCreation.js";
 import cors from "cors";
+import { compressLargeJson } from "./jsonCompression.js";
+import { streamDocuments, wantsListStream } from "./documentStream.js";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import jwt from "jsonwebtoken";
@@ -34,7 +42,8 @@ import { z } from "zod";
 import { FirebaseConfigurationError, getFirebaseApp, getFirebaseStorageBucket, getFirestoreDb, logFirebaseConfigurationError, verifyFirebaseConnection } from "./firebase.js";
 import { ImageStorageError, readMasterImage, removeMasterImage, uploadMasterImage } from "./imageStorage.js";
 import { summarizeDay } from "./daywiseSummary.js";
-import { stockDirection, stockMovementRecord } from "./stockMovementReport.js";
+import { readShiftCreatorNames } from "./shiftCreators.js";
+import { productRate, stockDirection, stockMovementRecord, unpricedProductIds } from "./stockMovementReport.js";
 import { isStockTransfer, stockTransferRecord } from "./stockTransferReport.js";
 import { checkAuthorizedProductImport, nextProductCode, PRODUCT_IMPORT_WRITES_ENABLED } from "./productImportValidation.js";
 import { parseProductCsv, namedPremisesHeaders } from '../../frontend/src/pages/productCsvPreview.js';
@@ -55,6 +64,7 @@ const JWT_SECRET = process.env.JWT_SECRET || "web-pos-secret-key-2026";
 const IMAGE_JWT_SECRET = process.env.PRODUCT_IMAGE_SECRET || process.env.JWT_SECRET || '';
 const TRANSFER_JWT_SECRET = process.env.MASTER_TRANSFER_SECRET || process.env.JWT_SECRET || '';
 app.use(cors());
+app.use(compressLargeJson());
 app.use("/api/outlets/:outletId/products/import", express.json({ limit: "12mb" }));
 app.use('/api/outlets/:outletId/product-image-assignments', express.json({ limit: '800kb' }));
 app.use(express.json());
@@ -68,6 +78,14 @@ app.delete('/api/outlets/:outletId/logo', createOutletLogoHandler(outletLogoDepe
 // Checks never renew leases; dashboard polling therefore cannot keep a session active.
 app.use('/api/outlets/:outletId', createWebUsageGuard({ readToken: readAccessToken,
     db: getFirestoreDb, assigned: assignedOutletIds, operate: operateOutletDailyUsage }));
+app.get('/api/outlets/:outletId/master-sync', createMasterSyncHandler({ db: getFirestoreDb,
+    authorize: async (req) => {
+        const token = readAccessToken(req);
+        if (!token)
+            throw new ProductCreationError(401, 'Your session has expired.');
+        await operateOutletDailyUsage(getFirestoreDb(), String(req.params.outletId), token.profileDocId, assignedOutletIds, { action: 'check', sessionId: req.header('x-web-usage-session') ?? '', generation: req.header('x-web-usage-generation') ?? '' }, undefined, { readOnly: true });
+    },
+}));
 let categories = [
     {
         id: "cat_1",
@@ -187,26 +205,50 @@ app.post("/api/auth/login", async (req, res) => {
         return;
     }
     try {
-        const snapshot = await getFirestoreDb()
+        const db = getFirestoreDb();
+        // Only a profile whose stored email field equals the entered email can sign in.
+        // A profile without a stored email is never matched, so it can never sign in.
+        const snapshot = await db
             .collection("USER_PROFILE")
             .where("email", "==", email.toLowerCase())
             .get();
-        const document = snapshot.docs.find(candidate => String(candidate.data().quickPin ?? "") === quickPin);
-        const profile = document?.data();
-        if (!document || !profile) {
+        const matches = snapshot.docs.filter(candidate => String(candidate.data().quickPin ?? "") === quickPin);
+        if (matches.length === 0) {
             res.status(401).json({
                 success: false,
                 message: "Invalid email or quick PIN"
             });
             return;
         }
-        if (profile.active !== true) {
+        const activeMatches = matches.filter(candidate => candidate.data().active === true);
+        if (activeMatches.length === 0) {
             res.status(403).json({
                 success: false,
                 message: "This user account is inactive"
             });
             return;
         }
+        // Sign in only to an account linked to at least one existing outlet. When the same
+        // email and PIN match several accounts, use the one with the most existing outlets
+        // (an admin account wins a tie; otherwise the earlier one).
+        // Read-only: OUTLET documents are only checked for existence.
+        const ranked = (await Promise.all(activeMatches.map(async (candidate) => {
+            const outletIds = assignedOutletIds(candidate.data());
+            const outlets = outletIds.length ? await db.getAll(...outletIds.map(outletId => db.collection("OUTLET").doc(outletId))) : [];
+            return { candidate, outlets: outlets.filter(outlet => outlet.exists).length,
+                admin: String(candidate.data().roll ?? "").trim().toLowerCase() === "admin" };
+        }))).filter(entry => entry.outlets > 0);
+        const document = ranked.reduce((best, entry) => !best || entry.outlets > best.outlets
+            || (entry.outlets === best.outlets && entry.admin && !best.admin) ? entry : best, undefined)?.candidate;
+        if (!document) {
+            res.status(403).json({
+                success: false,
+                code: "NO_OUTLET_FOR_EMAIL",
+                message: "No outlet is linked to this email. Sign in with the email registered for your outlet, or contact your administrator."
+            });
+            return;
+        }
+        const profile = document.data();
         const userId = typeof profile.id === "string" && profile.id ? profile.id : document.id;
         const name = typeof profile.name === "string" && profile.name ? profile.name : email;
         const role = profileRole(profile.roll);
@@ -228,6 +270,27 @@ app.post("/api/auth/login", async (req, res) => {
         });
     }
 });
+// Internal-team outlet access (admin accounts of the internal email only; re-checked on the
+// server for every request). lookup only reads; grant adds one outlet to one account's list.
+for (const [action, run] of [['lookup', lookupOutletAccess], ['grant', grantOutletAccess]]) {
+    app.post(`/api/auth/outlet-access/${action}`, async (req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
+        const token = readAccessToken(req);
+        if (!token) {
+            res.status(401).json({ success: false, message: 'Your session has expired. Please sign in again.' });
+            return;
+        }
+        try {
+            res.json({ success: true, data: await run(getFirestoreDb(), token.profileDocId, assignedOutletIds, req.body) });
+        }
+        catch (error) {
+            if (!(error instanceof ProductCreationError))
+                console.error(`Outlet access ${action} failed:`, error instanceof Error ? error.message : error);
+            res.status(error instanceof ProductCreationError ? error.status : 503).json({ success: false,
+                message: error instanceof ProductCreationError ? error.message : 'Unable to complete this request. Nothing was changed.' });
+        }
+    });
+}
 function readAccessToken(req) {
     const authorization = req.header("authorization");
     if (!authorization?.startsWith("Bearer "))
@@ -327,6 +390,8 @@ function assignedOutletIds(profile) {
     ].filter((value) => typeof value === "string" && value.length > 0);
     return [...new Set(assignedIds)];
 }
+// In-memory, read-only DEALERS copy for outlet-card display (refreshed about every 10 minutes).
+const outletDealerCache = createDealerCache();
 // Returns only OUTLET documents assigned to the authenticated USER_PROFILE.
 app.get("/api/auth/outlets", async (req, res) => {
     const token = readAccessToken(req);
@@ -343,11 +408,16 @@ app.get("/api/auth/outlets", async (req, res) => {
             return;
         }
         const outletIds = assignedOutletIds(profile);
+        // Present only for the internal admin account; every other account's response is unchanged.
+        const outletAccessAdmin = isOutletAccessAdmin(profile) ? { outletAccessAdmin: true } : {};
         if (outletIds.length === 0) {
-            res.json({ success: true, data: { primaryOutletId: null, outlets: [] } });
+            res.json({ success: true, data: { primaryOutletId: null, outlets: [], ...outletAccessAdmin } });
             return;
         }
         const documents = await db.getAll(...outletIds.map(outletId => db.collection("OUTLET").doc(outletId)));
+        // Display-only dealer details (read-only, cached in memory). Never blocks the list.
+        const dealers = documents.some(document => document.exists && stringValue(document.data()?.dealerCode).trim())
+            ? await outletDealerCache.read(db) : new Map();
         const outlets = documents
             .filter(document => document.exists)
             .map(document => {
@@ -358,6 +428,7 @@ app.get("/api/auth/outlets", async (req, res) => {
                 branch: stringValue(outlet.branch),
                 country: stringValue(outlet.country),
                 dealerCode: stringValue(outlet.dealerCode),
+                dealer: dealerForCode(dealers, outlet.dealerCode),
                 fssaiNo: stringValue(outlet.fssaiNo),
                 businessId: stringValue(outlet.businessId),
                 restaurantId: stringValue(outlet.restaurant_id),
@@ -371,7 +442,8 @@ app.get("/api/auth/outlets", async (req, res) => {
             success: true,
             data: {
                 primaryOutletId: stringValue(profile.outletId) || null,
-                outlets
+                outlets,
+                ...outletAccessAdmin
             }
         });
     }
@@ -421,6 +493,14 @@ app.get("/api/outlets/:outletId/dashboard", async (req, res) => {
     }
     try {
         const db = getFirestoreDb();
+        // Read shifts alongside the profile; they are only used after access is confirmed.
+        const shiftRead = db
+            .collection("OUTLET")
+            .doc(outletId)
+            .collection("SHIFT")
+            .where("dayId", "==", requestedDay)
+            .get();
+        shiftRead.catch(() => undefined);
         const profileDocument = await db.collection("USER_PROFILE").doc(token.profileDocId).get();
         const profile = profileDocument.data();
         if (!profileDocument.exists || !profile || profile.active !== true) {
@@ -431,16 +511,15 @@ app.get("/api/outlets/:outletId/dashboard", async (req, res) => {
             res.status(403).json({ success: false, message: "You do not have access to this outlet" });
             return;
         }
-        const shiftSnapshot = await db
-            .collection("OUTLET")
-            .doc(outletId)
-            .collection("SHIFT")
-            .where("dayId", "==", requestedDay)
-            .get();
+        const shiftSnapshot = await shiftRead;
         if (shiftSnapshot.empty) {
             res.status(404).json({ success: false, message: `No shift data found for ${requestedDay}` });
             return;
         }
+        const creatorNames = shiftSnapshot.docs.some(doc => stringValue(doc.data().userId).trim())
+            ? await readShiftCreatorNames(db, shiftSnapshot.docs.map(doc => doc.data()))
+            : new Map();
+        const billText = (value) => typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) ? String(value) : '';
         const formatShiftData = (docId, shift) => {
             const payments = shift.payments && typeof shift.payments === "object" && !Array.isArray(shift.payments)
                 ? Object.fromEntries(Object.entries(shift.payments).map(([key, val]) => [key, numberValue(val)]))
@@ -450,11 +529,13 @@ app.get("/api/outlets/:outletId/dashboard", async (req, res) => {
                 dayId: stringValue(shift.dayId),
                 shiftNo: numberValue(shift.shiftNo),
                 deviceId: stringValue(shift.deviceId),
+                userId: stringValue(shift.userId),
+                creatorName: creatorNames.get(stringValue(shift.userId).trim()) ?? 'Not Available',
                 inActive: shift.inActive === true,
                 startTime: numberValue(shift.startTime),
                 endTime: numberValue(shift.endTime),
-                startBillNo: stringValue(shift.startBillNo),
-                lastBillNo: stringValue(shift.lastBillNo),
+                startBillNo: billText(shift.startBillNo),
+                lastBillNo: billText(shift.lastBillNo),
                 lastBillTime: numberValue(shift.lastBillTime),
                 billCount: numberValue(shift.billCount),
                 billDeletesNumber: numberValue(shift.billDeletesNumber),
@@ -534,6 +615,7 @@ function datesBetween(startDate, endDate) {
     }
     return dates;
 }
+// Keep existing indexed daily queries while bounding reads for longer reports.
 async function readReportDays(days, read) {
     const results = [];
     for (let offset = 0; offset < days.length; offset += 16) {
@@ -541,7 +623,6 @@ async function readReportDays(days, read) {
     }
     return results;
 }
-
 function parsePayment(value) {
     if (value && typeof value === "object" && !Array.isArray(value)) {
         return Object.fromEntries(Object.entries(value).map(([key, amount]) => [key, numberValue(amount)]));
@@ -660,9 +741,14 @@ app.get("/api/outlets/:outletId/reports/stock-movements", async (req, res) => {
         }
         const goods = db.collection("OUTLET").doc(outletId).collection("GOODS_RECEIVED");
         const snapshots = await readReportDays(days, day => goods.where("dayID", "==", day).get());
-        const movements = snapshots.flatMap(snapshot => snapshot.docs)
-            .filter(document => stockDirection(document.data()) !== null)
-            .map(document => stockMovementRecord(document.id, document.data()))
+        const documents = snapshots.flatMap(snapshot => snapshot.docs).filter(document => stockDirection(document.data()) !== null);
+        const productIds = [...new Set(documents.flatMap(document => unpricedProductIds(document.data())))];
+        const productDocuments = productIds.length
+            ? await db.getAll(...productIds.map(id => db.collection("OUTLET").doc(outletId).collection("PRODUCT").doc(id)))
+            : [];
+        const rates = new Map(productDocuments.map(document => [document.id, productRate(document.data())]));
+        const movements = documents
+            .map(document => stockMovementRecord(document.id, document.data(), rates))
             .filter(entry => !direction || entry.direction === direction)
             .filter(entry => !search || [entry.transactionNo, entry.supplier, entry.remark,
             ...entry.items.flatMap(item => [item.name, item.productId])]
@@ -962,6 +1048,10 @@ app.get("/api/outlets/:outletId/categories", async (req, res) => {
     }
     try {
         const db = getFirestoreDb();
+        const outletRef = db.collection("OUTLET").doc(outletId);
+        // Read categories alongside the profile; they are only used after access is confirmed.
+        const categoriesRead = outletRef.collection("CATEGORY").get();
+        categoriesRead.catch(() => undefined);
         const profileDocument = await db.collection("USER_PROFILE").doc(token.profileDocId).get();
         const profile = profileDocument.data();
         if (!profileDocument.exists || !profile || profile.active !== true) {
@@ -972,18 +1062,19 @@ app.get("/api/outlets/:outletId/categories", async (req, res) => {
             res.status(403).json({ success: false, message: "You do not have access to this outlet" });
             return;
         }
-        const outletRef = db.collection("OUTLET").doc(outletId);
         const includeCounts = req.header('x-category-counts') !== 'omit';
-        const [categorySnapshot, productSnapshot] = await Promise.all([
-            outletRef.collection("CATEGORY").get(),
-            includeCounts ? outletRef.collection("PRODUCT").select('category').get() : Promise.resolve(null)
-        ]);
-        const productCounts = new Map();
-        for (const document of productSnapshot?.docs ?? []) {
-            const categoryId = stringValue(document.data().category);
-            if (categoryId)
-                productCounts.set(categoryId, (productCounts.get(categoryId) ?? 0) + 1);
-        }
+        const categorySnapshot = await categoriesRead;
+        // Mobile products may reference the category name instead of its document ID.
+        // Keep counts read-only and aggregated; never rewrite product references.
+        const references = categoryReferenceMap(categorySnapshot.docs.map(document => ({ id: document.id, name: stringValue(document.data().name) })));
+        const aliases = new Map(categorySnapshot.docs.map(document => [document.id, []]));
+        for (const [reference, id] of references)
+            aliases.get(id).push(reference);
+        const productCounts = new Map(includeCounts ? await Promise.all(categorySnapshot.docs.map(async (document) => {
+            const values = aliases.get(document.id);
+            const query = outletRef.collection("PRODUCT").where("category", values.length === 1 ? "==" : "in", values.length === 1 ? values[0] : values);
+            return [document.id, (await query.count().get()).data().count];
+        })) : []);
         const categories = categorySnapshot.docs
             .map(document => {
             const category = document.data();
@@ -1032,10 +1123,10 @@ async function authorizeImageTarget(req, res, collection) {
     }
     try {
         const db = getFirestoreDb();
-        const profile = (await db.collection('USER_PROFILE').doc(token.profileDocId).get()).data();
-        requireProductOutlet(token.profileDocId, outletId, profile, assignedOutletIds);
         const document = db.collection('OUTLET').doc(outletId).collection(collection).doc(documentId);
-        const snapshot = await document.get();
+        // Read the record alongside the profile; it is only used after access is confirmed.
+        const [profileSnapshot, snapshot] = await Promise.all([db.collection('USER_PROFILE').doc(token.profileDocId).get(), document.get()]);
+        requireProductOutlet(token.profileDocId, outletId, profileSnapshot.data(), assignedOutletIds);
         if (!snapshot.exists) {
             res.status(404).json({ success: false, message: 'This record no longer exists.' });
             return null;
@@ -1328,6 +1419,22 @@ app.post('/api/outlets/:outletId/service-points', async (req, res) => {
             message: error instanceof ProductCreationError ? error.message : 'Unable to confirm the service point save. Retry without changing the form.' });
     }
 });
+app.delete('/api/outlets/:outletId/service-points', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = readAccessToken(req);
+    if (!token) {
+        res.status(401).json({ success: false, message: 'Your session has expired. Please sign in again.' });
+        return;
+    }
+    try {
+        const data = await deleteAllOutletServicePoints(getFirestoreDb(), String(req.params.outletId ?? ''), token.profileDocId, assignedOutletIds, req.body);
+        res.json({ success: true, data });
+    }
+    catch (error) {
+        res.status(error instanceof ProductCreationError ? error.status : 503).json({ success: false,
+            message: error instanceof ProductCreationError ? error.message : 'Unable to delete all service points. Retry to finish.' });
+    }
+});
 app.delete('/api/outlets/:outletId/service-points/:documentId', async (req, res) => {
     const token = readAccessToken(req);
     if (!token) {
@@ -1417,6 +1524,11 @@ app.get("/api/outlets/:outletId/customers", async (req, res) => {
         return;
     }
     try {
+        if (wantsListStream(req)) {
+            const customers = await authorizedCustomers(getFirestoreDb(), String(req.params.outletId ?? ''), token.profileDocId, assignedOutletIds);
+            await streamDocuments(req, res, customers, document => customerDetails(document.id, document.data()), 'Unable to load customers. Please try again.');
+            return;
+        }
         const data = await listOutletCustomers(getFirestoreDb(), String(req.params.outletId ?? ''), token.profileDocId, assignedOutletIds);
         res.json({ success: true, data });
     }
@@ -1564,7 +1676,13 @@ app.get("/api/outlets/:outletId/products", async (req, res) => {
             res.status(403).json({ success: false, message: "You do not have access to this outlet" });
             return;
         }
-        const snapshot = await db.collection("OUTLET").doc(outletId).collection("PRODUCT").get();
+        const productQuery = db.collection("OUTLET").doc(outletId).collection("PRODUCT");
+        if (wantsListStream(req)) {
+            // Keep the document ID separate so a stored `id` field is preserved too.
+            await streamDocuments(req, res, productQuery, document => ({ documentId: document.id, fields: document.data() }), "Unable to load products right now");
+            return;
+        }
+        const snapshot = await productQuery.get();
         // Keep the document ID separate so a stored `id` field is preserved too.
         res.json({ success: true, data: snapshot.docs.map(document => ({
                 documentId: document.id,
@@ -1574,6 +1692,30 @@ app.get("/api/outlets/:outletId/products", async (req, res) => {
     catch (error) {
         console.error("Loading outlet products failed:", error);
         res.status(503).json({ success: false, message: "Unable to load products right now" });
+    }
+});
+app.get('/api/outlets/:outletId/products/:documentId/combo', async (req, res) => {
+    try {
+        const token = readAccessToken(req);
+        if (!token)
+            throw new ProductCreationError(401, 'Your session has expired. Please sign in again.');
+        const data = await readComboDetails(getFirestoreDb(), String(req.params.outletId ?? ''), String(req.params.documentId ?? ''), token.profileDocId, assignedOutletIds);
+        res.json({ success: true, data });
+    }
+    catch (error) {
+        res.status(error instanceof ProductCreationError ? error.status : 503).json({ success: false,
+            message: error instanceof ProductCreationError ? error.message : 'Unable to load the combo products right now.' });
+    }
+});
+app.patch('/api/outlets/:outletId/products/:documentId/combo', async (req, res) => {
+    try {
+        const token = readAccessToken(req);
+        const data = await updateComboDetails(getFirestoreDb(), String(req.params.outletId ?? ''), String(req.params.documentId ?? ''), token?.profileDocId ?? null, assignedOutletIds, req.body);
+        res.json({ success: true, data });
+    }
+    catch (error) {
+        res.status(error instanceof ProductCreationError ? error.status : 503).json({ success: false,
+            message: error instanceof ProductCreationError ? error.message : 'Unable to save the combo products right now.' });
     }
 });
 app.get("/api/outlets/:outletId/products/:documentId/edit-options", async (req, res) => {
@@ -1627,13 +1769,36 @@ app.post('/api/outlets/:outletId/suppliers', async (req, res) => {
             message: error instanceof ProductCreationError ? error.message : 'The supplier save could not be confirmed. Retry the same confirmation.' });
     }
 });
-app.get('/api/outlets/:outletId/goods-received', async (req, res) => {
+app.patch('/api/outlets/:outletId/suppliers/:documentId', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const token = readAccessToken(req);
     if (!token) {
         res.status(401).json({ success: false, message: 'Your session has expired. Please sign in again.' });
         return;
     }
     try {
+        const context = getFirestoreRestContext();
+        const data = await updateOutletSupplier(premisesTransactionRunner(context.database, context.accessToken), String(req.params.outletId ?? ''), String(req.params.documentId ?? ''), token.profileDocId, assignedOutletIds, req.body);
+        res.json({ success: true, data });
+    }
+    catch (error) {
+        res.status(error instanceof ProductCreationError ? error.status : 503).json({ success: false,
+            message: error instanceof ProductCreationError ? error.message : 'The supplier update could not be confirmed. Retry the same confirmation.' });
+    }
+});
+app.get('/api/outlets/:outletId/goods-received', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = readAccessToken(req);
+    if (!token) {
+        res.status(401).json({ success: false, message: 'Your session has expired. Please sign in again.' });
+        return;
+    }
+    try {
+        if (req.query.history === '1') {
+            const data = await loadGoodsReceiptHistory(getFirestoreDb(), String(req.params.outletId ?? ''), token.profileDocId, assignedOutletIds, { from: req.query.from, to: req.query.to, cursor: req.query.cursor, limit: req.query.limit });
+            res.json({ success: true, data });
+            return;
+        }
         res.json({ success: true, data: await loadGoodsReceived(getFirestoreDb(), String(req.params.outletId ?? ''), token.profileDocId, assignedOutletIds) });
     }
     catch (error) {
@@ -1703,7 +1868,7 @@ app.patch("/api/outlets/:outletId/categories/:documentId", async (req, res) => {
     }
 });
 // Delete All for one outlet master collection; requires the explicit confirmation value in the body.
-for (const [route, collection] of [['categories', 'CATEGORY'], ['products', 'PRODUCT']]) {
+for (const [route, collection] of [['categories', 'CATEGORY'], ['products', 'PRODUCT'], ['employees', 'EMPLOYEE'], ['customers', 'CUSTOMER'], ['premises', 'PREMISES']]) {
     app.delete(`/api/outlets/:outletId/${route}`, async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         try {
@@ -2328,7 +2493,8 @@ app.get("/api/outlets/:outletId/reports/shifts", async (req, res) => {
             .collection("SHIFT")
             .where("dayId", "==", dayId)
             .get());
-        const shifts = snapshots
+        const billText = (value) => typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) ? String(value) : "";
+        const selectedShifts = snapshots
             .flatMap(snapshot => snapshot.docs)
             .map(document => {
             const shift = document.data();
@@ -2337,11 +2503,12 @@ app.get("/api/outlets/:outletId/reports/shifts", async (req, res) => {
                 dayId: stringValue(shift.dayId),
                 shiftNo: numberValue(shift.shiftNo),
                 deviceId: stringValue(shift.deviceId),
+                userId: stringValue(shift.userId).trim(),
                 inActive: shift.inActive === true,
                 startTime: numberValue(shift.startTime),
                 endTime: numberValue(shift.endTime),
-                startBillNo: stringValue(shift.startBillNo),
-                lastBillNo: stringValue(shift.lastBillNo),
+                startBillNo: billText(shift.startBillNo),
+                lastBillNo: billText(shift.lastBillNo),
                 lastBillTime: numberValue(shift.lastBillTime),
                 billCount: numberValue(shift.billCount),
                 billDeletesNumber: numberValue(shift.billDeletesNumber),
@@ -2368,12 +2535,21 @@ app.get("/api/outlets/:outletId/reports/shifts", async (req, res) => {
                 receiveAmtTotal: numberValue(shift.receiveAmtTotal),
                 swiggyTotal: numberValue(shift.swiggyTotal),
                 zomatoTotal: numberValue(shift.zomatoTotal),
-                payments: parsePayment(shift.paymentJson)
+                payments: shift.payments && typeof shift.payments === "object" && !Array.isArray(shift.payments)
+                    ? Object.fromEntries(Object.entries(shift.payments).map(([key, val]) => [key, numberValue(val)]))
+                    : parsePayment(shift.paymentJson)
             };
         })
             .filter(shift => Number.isNaN(shiftNo) || shift.shiftNo === shiftNo)
             .filter(shift => !deviceId || shift.deviceId.toLowerCase().includes(deviceId))
             .sort((left, right) => right.dayId.localeCompare(left.dayId) || right.shiftNo - left.shiftNo);
+        // Only enrich the authorized, selected shifts; the helper projects names and tolerates failed reads.
+        const creatorNames = await readShiftCreatorNames(db, selectedShifts);
+        const shifts = selectedShifts.map(shift => ({
+            ...shift,
+            userId: shift.userId || "Not Available",
+            creatorName: creatorNames.get(shift.userId) ?? "Not Available"
+        }));
         const summary = shifts.reduce((totals, shift) => {
             totals.totalBills += shift.billCount;
             totals.totalSale += shift.totalSale;

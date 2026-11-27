@@ -36,6 +36,9 @@ export interface ImportValidationDependencies {
     readCategories: (outletId: string) => Promise<ImportCategory[]>;
     readTaxes: () => Promise<ImportTax[]>;
     readProducts: (outletId: string) => Promise<StoredImportProduct[]>;
+    readPremises?: (outletId: string) => Promise<{
+        name: string;
+    }[]>;
 }
 export declare function checkAuthorizedProductImport(profileId: string | null, outletId: string, source: unknown, deps: ImportValidationDependencies, acceptAttempt?: () => void, mode?: ProductUploadMode): Promise<{
     status: number;

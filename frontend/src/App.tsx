@@ -13,7 +13,10 @@ import { runWorkspaceBack } from './utils/useWorkspaceBack.ts';
 import { WorkspaceBackProvider } from './components/PageHeading.tsx';
 import { useWebUsage } from './utils/useWebUsage.ts';
 import { useSidebarSections } from './utils/useSidebarSections.ts';
-import { OutletAccessPaused, OutletAdmission } from './pages/OutletAccessPaused.tsx';
+import { OutletAccessPaused, OutletAdmission, type SubscriptionExpiryNotice } from './pages/OutletAccessPaused.tsx';
+
+// Shown on the Subscription Expired screen when the outlet has no dealer contact.
+const SENSIBLE_SUPPORT_PHONE = '+91 86696 95333';
 import { LoginPage, type UserSession } from './pages/LoginPage.tsx';
 import { OutletSelectionPage, type OutletSummary } from './pages/OutletSelectionPage.tsx';
 import { ReportDateInput } from './pages/ReportDateInput.tsx';
@@ -32,6 +35,7 @@ import { dashboardShiftStatus } from '../../shared/shiftStatus.ts';
 import { createDeviceQrSvg } from './utils/deviceQr.ts';
 import './App.css';
 import './Theme.css';
+import { STOCK_TRANSFER_REPORT_IN_PROGRESS, StockTransferReportInProgress } from './pages/StockTransferReportInProgress.tsx';
 
 // Keep lazy component identities stable across clock, session and navigation updates.
 const OutletLogoPage = lazy(() => import('./pages/OutletLogoPage.tsx').then(module => ({ default: module.OutletLogoPage })));
@@ -569,7 +573,15 @@ function Application() {
   // Only a confirmed restricted outlet may show the daily-usage screens.
   // External notices are set only for a previously confirmed restricted session.
   const restrictedSession = usage.dailyLimitApplies === true || Boolean(externalInvalidated);
-  const accessPaused = restrictedSession && ((!usage.ready && !usage.silentResume) || Boolean(externalInvalidated));
+  // An expired outlet subscription reuses the existing access notice for every outlet type.
+  const accessPaused = (restrictedSession || usage.expired) && ((!usage.ready && !usage.silentResume) || Boolean(externalInvalidated));
+  // Contact for an expired subscription: the dealer's mobile (already in the outlet list data)
+  // when available, otherwise Sensible Software Support. Presentation only; no extra lookup.
+  const dealerMobile = selectedOutlet?.dealer?.mobile?.trim();
+  const expiryNotice: SubscriptionExpiryNotice | undefined = usage.expired && !externalInvalidated ? (dealerMobile
+    ? { message: 'This outlet\'s subscription has expired. Please contact your dealer to renew your subscription.', contactLabel: 'Dealer Contact', contact: dealerMobile }
+    : { message: 'This outlet\'s subscription has expired. Please contact Sensible Software Support to renew your subscription.', contactLabel: 'Software Support', contact: SENSIBLE_SUPPORT_PHONE })
+    : undefined;
   const reconnecting = !restrictedSession && !usage.ready && !usage.silentResume;
 
   const shifts = dashboardData?.shifts ?? [];
@@ -607,7 +619,7 @@ function Application() {
       ? <OutletAdmission onRetry={usage.retry} onSignOut={handleLogout} />
       : accessPaused && <OutletAccessPaused outlet={selectedOutlet} userName={session.name}
       message={externalInvalidated === 'account' ? 'Your session changed in another tab. Sign in again to continue.' : externalInvalidated === 'outlet' ? 'Your outlet changed in another tab. Choose an outlet to continue.' : usage.message}
-      blocked={usage.blocked} checking={!externalInvalidated && !usage.message && !usage.blocked}
+      blocked={usage.blocked} checking={!externalInvalidated && !usage.message && !usage.blocked} expiry={expiryNotice}
       onResume={externalInvalidated ? leaveInvalidatedSession : usage.retry}
       onChangeOutlet={externalInvalidated ? leaveInvalidatedSession : handleChangeOutlet} onSignOut={handleLogout} />}
     <div className="retail-dashboard-shell" inert={accessPaused} aria-hidden={accessPaused || undefined} style={accessPaused ? { visibility: 'hidden', display: 'none' } : undefined}>
@@ -743,7 +755,7 @@ function Application() {
           ) : activeNavigation.id === 'Reports:Stock In-Out Report' ? (
             <StockInOutReportPage outlet={selectedOutlet} reportName={activeNavigation.label} token={session.token} onSessionExpired={handleLogout} />
           ) : activeNavigation.id === 'Reports:Stock Transfer Report' ? (
-            <StockTransferReportPage key={`${session.id}:${selectedOutlet.id}:${previewReportDate ?? ''}`} outlet={selectedOutlet} reportName={activeNavigation.label} token={session.token} onSessionExpired={handleLogout} previews={sessionTransferPreviews} initialPreviewDate={previewReportDate} />
+            STOCK_TRANSFER_REPORT_IN_PROGRESS ? <StockTransferReportInProgress /> : <StockTransferReportPage key={`${session.id}:${selectedOutlet.id}:${previewReportDate ?? ''}`} outlet={selectedOutlet} reportName={activeNavigation.label} token={session.token} onSessionExpired={handleLogout} previews={sessionTransferPreviews} initialPreviewDate={previewReportDate} />
           ) : activeNavigation.id === 'Reports:GST Report' ? (
             <GstReportPage outlet={selectedOutlet} reportName={activeNavigation.label} token={session.token} onSessionExpired={handleLogout} />
           ) : activeNavigation.id === 'Reports:GST Report Day Wise' ? (

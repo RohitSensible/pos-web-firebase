@@ -10,8 +10,12 @@ export declare function deleteOutletRecord(db: Firestore, outletId: string, coll
 export declare const DELETE_ALL_CONFIRMATIONS: {
     readonly PRODUCT: 'DELETE_ALL_PRODUCTS';
     readonly CATEGORY: 'DELETE_ALL_CATEGORIES';
+    readonly EMPLOYEE: 'DELETE_ALL_EMPLOYEES';
+    readonly CUSTOMER: 'DELETE_ALL_CUSTOMERS';
+    readonly PREMISES: 'DELETE_ALL_PREMISES';
 };
-export declare function deleteAllOutletRecords(db: Firestore, outletId: string, collection: 'CATEGORY' | 'PRODUCT', profileId: string | null, assignedOutlets: (profile: Record<string, unknown>) => string[], body: unknown): Promise<{
+export type DeleteAllCollection = keyof typeof DELETE_ALL_CONFIRMATIONS;
+export declare function deleteAllOutletRecords(db: Firestore, outletId: string, collection: DeleteAllCollection, profileId: string | null, assignedOutlets: (profile: Record<string, unknown>) => string[], body: unknown): Promise<{
     deleted: number;
     deletedCategories?: number;
 }>;

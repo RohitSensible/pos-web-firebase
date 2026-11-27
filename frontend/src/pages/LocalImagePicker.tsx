@@ -1,6 +1,6 @@
 import { productImageSizeLabel } from './productImageProcessing.ts';
 import { useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, Upload, X } from 'lucide-react';
+import { Image as ImageIcon, LoaderCircle, Upload, X } from 'lucide-react';
 import './LocalImagePicker.css';
 import { ProductImageCropper } from './ProductImageCropper.tsx';
 
@@ -15,13 +15,15 @@ interface Props {
   onSessionExpired?: () => void;
   disabled?: boolean;
   cropProductImage?: boolean;
+  // Shown with a spinner while the parent form uploads or removes the image.
+  busyMessage?: string;
 }
 
 const supportedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const maxImageBytes = 5 * 1024 * 1024;
 
 export function LocalImagePicker({ id, label, existingImagePath, imageEndpoint, token,
-  onSelectedFile, onRemoveExisting, onSessionExpired, disabled = false, cropProductImage = false }: Props) {
+  onSelectedFile, onRemoveExisting, onSessionExpired, disabled = false, cropProductImage = false, busyMessage }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [selected, setSelected] = useState<File | null>(null);
@@ -118,6 +120,7 @@ export function LocalImagePicker({ id, label, existingImagePath, imageEndpoint, 
       <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="local-image-preview" aria-label={hasImage ? 'Image preview' : 'No image selected'}>
         {hasImage ? <img src={currentUrl} alt={selected ? 'Selected image preview' : 'Existing image preview'} onError={() => setImageFailed(true)} />
           : <span className="local-image-placeholder"><ImageIcon size={24} aria-hidden="true" /><span>{loadingExisting ? 'Loading image…' : 'No image'}</span></span>}
+        {busyMessage && <span className="local-image-busy-overlay" aria-hidden="true"><LoaderCircle className="product-image-spinner" size={28} /></span>}
       </button>
       <div className="local-image-picker-actions">
         <input ref={input} id={`${id}-file`} type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled} className="local-image-file-input"
@@ -130,7 +133,9 @@ export function LocalImagePicker({ id, label, existingImagePath, imageEndpoint, 
           onClick={requestRemoval}><X size={15} />Remove Image</button>}
         {!selected && removeExisting && <button type="button" className="btn-secondary local-image-button" disabled={disabled}
           onClick={() => { setRemoveExisting(false); onRemoveExisting?.(false); }}><X size={15} />Undo Remove</button>}
-        <span className="local-image-help">{selected && `${cropProductImage ? productImageSizeLabel(selected) : `${(selected.size / 1024).toFixed(2)} KB`} · `}The image is uploaded when you save the form.</span>
+        {busyMessage
+          ? <span className="local-image-help local-image-busy" role="status"><LoaderCircle className="product-image-spinner" size={16} aria-hidden="true" />{busyMessage}</span>
+          : <span className="local-image-help">{selected && `${cropProductImage ? productImageSizeLabel(selected) : `${(selected.size / 1024).toFixed(2)} KB`} · `}The image is uploaded when you save the form.</span>}
       </div>
     </div>
     {error && <p className="local-image-error" role="alert">{error}</p>}

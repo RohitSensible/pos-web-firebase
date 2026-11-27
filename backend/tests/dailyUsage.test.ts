@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
-import { initializeOutletDailyUsage, operateOutletDailyUsage, resolveUsageTimeZone } from '../src/dailyUsage.js';
+import { assertSubscriptionActive, initializeOutletDailyUsage, operateOutletDailyUsage, resolveUsageTimeZone } from '../src/dailyUsage.js';
 import { createWebUsageGuard } from '../src/webUsageMiddleware.js';
 import { DAILY_WEB_USAGE_ENABLED } from '../../shared/webUsageFeature.js';
 
@@ -550,4 +550,92 @@ test('a concurrent legacy write prevents creating a fresh SESSION allowance on t
   await assert.rejects(startSession(f), { status: 409, code: 'USAGE_LEGACY_REVIEW_REQUIRED' });
   assert.equal(f.outlet().dailyUsage, legacy);
   assert.ok(!f.records.has(usagePath)); assert.deepEqual(f.writes, []);
+});
+
+// ---- Outlet subscription expiry: decided ONLY by the existing renewalDate (epoch ms). ----
+// Example renewalDate 1824551918000 = 2027-10-26 11:58:38 UTC = 26 Oct 2027 17:28 Asia/Kolkata.
+const exampleRenewal = 1824551918000;
+const expired = (message?: RegExp) => ({ status: 403, code: 'OUTLET_SUBSCRIPTION_EXPIRED', ...(message ? { message } : {}) });
+
+test('subscription expiry compares calendar days: the whole renewal day is allowed, the next day is blocked', () => {
+  const renewal = Date.UTC(2026, 10, 26, 6, 30); // 26 Nov 2026, 12:00 Asia/Kolkata
+  const allowed = ['2026-11-25T18:30:00Z', '2026-11-26T06:30:00Z', '2026-11-26T18:29:59Z']; // 26 Nov 00:00, 12:00, 23:59:59 IST
+  for (const now of allowed) assert.doesNotThrow(() => assertSubscriptionActive(renewal, 'Asia/Kolkata', instant(now)), now);
+  for (const now of ['2026-11-26T18:30:00Z', '2026-11-27T18:30:00Z']) { // 27 Nov 00:00 and 28 Nov 00:00 IST
+    assert.throws(() => assertSubscriptionActive(renewal, 'Asia/Kolkata', instant(now)), expired(/valid until 26 Nov 2026/), now);
+  }
+  // Renewal on 27 Nov is still allowed on 26 Nov.
+  assert.doesNotThrow(() => assertSubscriptionActive(Date.UTC(2026, 10, 27, 6, 30), 'Asia/Kolkata', instant('2026-11-26T12:00:00Z')));
+});
+test('subscription expiry ignores missing, null and unusable renewalDate values instead of guessing from other fields', () => {
+  const later = instant('2040-01-01T00:00:00Z');
+  for (const value of [undefined, null, '1824551918000', Number.NaN, Number.POSITIVE_INFINITY, 0, -5, Timestamp.fromMillis(exampleRenewal), {}, 1e20]) {
+    assert.doesNotThrow(() => assertSubscriptionActive(value, 'Asia/Kolkata', later), String(value));
+  }
+});
+test('entry is allowed through the outlet-local renewal day and refused from the next day with a clear 403', async () => {
+  for (const time of ['2027-10-25T18:30:00Z', '2027-10-26T11:58:38Z', '2027-10-26T18:29:59Z']) { // 26 Oct 00:00, 17:28, 23:59:59 IST
+    const f = fixture(); f.outlet().renewalDate = exampleRenewal; f.time(time);
+    const s = await startSession(f); assert.ok(s.sessionId, time);
+  }
+  const f = fixture(); f.outlet().renewalDate = exampleRenewal; const before = structuredClone(f.outlet());
+  f.time('2027-10-26T18:30:00Z'); // 27 Oct 2027 00:00 IST
+  await assert.rejects(startSession(f), expired(/^Subscription Expired\. Your outlet subscription has expired\. Your subscription was valid until 26 Oct 2027\. Please contact your administrator to renew your subscription before continuing to use this outlet\.$/));
+  await assert.rejects(f.initialize(), expired());
+  assert.deepEqual(f.writes, [], 'A refused entry writes nothing'); assert.deepEqual(f.outlet(), before, 'renewalDate and the outlet are untouched');
+});
+test('future and missing renewalDate values keep normal access', async () => {
+  const future = fixture(); future.outlet().renewalDate = exampleRenewal; future.time('2027-01-01T00:00:00Z');
+  assert.ok((await startSession(future)).sessionId);
+  for (const value of [undefined, null, 'soon', Number.NaN, Timestamp.fromMillis(exampleRenewal)]) {
+    const f = fixture(); f.time('2030-06-01T00:00:00Z');
+    if (value === undefined) delete f.outlet().renewalDate; else f.outlet().renewalDate = value;
+    assert.ok((await startSession(f)).sessionId, String(value));
+  }
+});
+test('an active session is blocked after expiry on checks and renewals, but can still stop and release its lease', async () => {
+  const f = fixture(); f.time('2027-11-01T05:00:00Z'); // renewalDate still in 2028
+  const s = await startSession(f);
+  f.outlet().renewalDate = exampleRenewal; // Mock-only: the stored renewal day has now passed.
+  const writes = f.writes.length;
+  await assert.rejects(f.operate(lifecycle(s, 'heartbeat')), expired());
+  await assert.rejects(f.operate(lifecycle(s, 'check')), expired());
+  await assert.rejects(f.operate(lifecycle(s, 'check'), 'user', { readOnly: true }), expired());
+  await assert.rejects(f.operate({ action: 'status' }), expired());
+  assert.equal(f.writes.length, writes, 'Refused renewals and checks write nothing');
+  await f.operate(lifecycle(s, 'stop'));
+  assert.deepEqual(Object.keys((f.usage() as any).sessions), [], 'Stop still releases the lease after expiry');
+});
+test('expiry crossing midnight blocks the running session before any session or day-reset handling', async () => {
+  const f = fixture(); f.outlet().renewalDate = exampleRenewal; f.time('2027-10-26T18:29:50Z'); // 26 Oct 23:59:50 IST
+  const s = await startSession(f);
+  f.time('2027-10-26T18:30:05Z'); // 27 Oct 00:00:05 IST
+  await assert.rejects(f.operate(lifecycle(s, 'heartbeat')), expired());
+  await assert.rejects(f.operate(lifecycle(s, 'check')), expired());
+});
+test('the existing inactive-outlet restriction is unchanged and still reported first', async () => {
+  const f = fixture(); f.outlet().active = false; f.outlet().renewalDate = exampleRenewal; f.time('2027-12-01T00:00:00Z');
+  await assert.rejects(startSession(f), { status: 403, message: 'This outlet is inactive.' });
+});
+test('the renewal calendar day follows the outlet timezone (America/New_York)', async () => {
+  // 1824551918000 is 26 Oct 2027 07:58 in New York (EDT, UTC-4).
+  const allowed = fixture(); allowed.outlet().country = { timezone: 'America/New_York', currency: 'USD' };
+  allowed.outlet().renewalDate = exampleRenewal; allowed.time('2027-10-27T03:59:59Z'); // 26 Oct 23:59:59 New York (already 27 Oct in India)
+  assert.ok((await startSession(allowed)).sessionId);
+  const blocked = fixture(); blocked.outlet().country = { timezone: 'America/New_York', currency: 'USD' };
+  blocked.outlet().renewalDate = exampleRenewal; blocked.time('2027-10-27T04:00:00Z'); // 27 Oct 00:00 New York
+  await assert.rejects(startSession(blocked), expired(/valid until 26 Oct 2027/));
+});
+test('the existing guard returns 403 OUTLET_SUBSCRIPTION_EXPIRED unchanged for a protected request', async () => {
+  const f = fixture(); f.time('2027-11-01T05:00:00Z');
+  const session = await startSession(f); f.outlet().renewalDate = exampleRenewal;
+  const guard = createWebUsageGuard({ db: () => f.db, assigned, readToken: () => ({ profileDocId: 'user' }),
+    operate: (db, outletId, profileId, assignments, raw, _clock, options) => operateOutletDailyUsage(db, outletId, profileId, assignments, raw, () => instant('2027-11-01T05:00:05Z'), options) });
+  let admitted = false;
+  const req: any = { path: '/products', method: 'GET', params: { outletId: 'actual-document' }, header: (name: string) =>
+    name === 'x-web-usage-session' ? session.sessionId : name === 'x-web-usage-generation' ? session.generation : undefined };
+  const res: any = { statusCode: 200, setHeader() {}, status(code: number) { this.statusCode = code; return this; }, json(body: unknown) { this.body = body; } };
+  await guard(req, res, () => { admitted = true; });
+  assert.equal(admitted, false); assert.equal(res.statusCode, 403);
+  assert.equal(res.body.code, 'OUTLET_SUBSCRIPTION_EXPIRED'); assert.match(res.body.message, /valid until 26 Oct 2027/);
 });

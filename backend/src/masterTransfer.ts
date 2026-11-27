@@ -6,6 +6,7 @@ import { ProductCreationError, newProductSchema, requireProductOutlet } from './
 import { productFields } from './productDefaults.js';
 import { nextProductCode } from './productImportValidation.js';
 import { getFirebaseStorageBucket } from './firebase.js';
+import { assertSubscriptionActive, resolveUsageTimeZone } from './dailyUsage.js';
 import { copyMasterImageFromPath, ImageStorageError, isMasterImagePath, productImageStoragePath, resolveProductImagePath, verifyExistingProductImage, verifyMasterImageCopy, type MasterImageStorageBucket } from './imageStorage.js';
 
 const audience = 'pos-master-transfer';
@@ -128,6 +129,12 @@ async function transferOutletMastersUsingBucket(db: Firestore, sourceId: string,
     requireProductOutlet(profileId, input.destinationOutletId, profile, assigned);
     const outlets = await Promise.all([transaction.get(source), transaction.get(destination)]);
     if (outlets.some(outlet => !outlet.exists)) throw new ProductCreationError(404, 'An outlet no longer exists.');
+    // An expired destination subscription (renewalDate only) cannot receive transfers.
+    // Uses the destination record already loaded above; runs before any write.
+    const destinationRecord = outlets[1]!.data() ?? {};
+    if (typeof destinationRecord.renewalDate === 'number') {
+      assertSubscriptionActive(destinationRecord.renewalDate, resolveUsageTimeZone(destinationRecord.country), Timestamp.now());
+    }
     const [sourceCategories, destCategories, destProducts, destPremises] = await Promise.all([
       transaction.get(source.collection('CATEGORY')), transaction.get(destination.collection('CATEGORY')),
       transaction.get(destination.collection('PRODUCT')),

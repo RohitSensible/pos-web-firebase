@@ -23,6 +23,7 @@ export declare const newProductSchema: z.ZodObject<{
     stockable: z.ZodBoolean;
     wholeSaleAmount: z.ZodOptional<z.ZodNumber>;
     onlinePrice: z.ZodOptional<z.ZodNumber>;
+    barcode: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 export declare class ProductCreationError extends Error {
     status: number;
@@ -54,6 +55,7 @@ export declare function validateNewProduct(raw: unknown, categories: string[], t
     stockable: boolean;
     wholeSaleAmount?: number | undefined;
     onlinePrice?: number | undefined;
+    barcode?: string | undefined;
 };
 export declare function validateProductReferences(data: {
     category: string;

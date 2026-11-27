@@ -68,6 +68,8 @@ document.body.append = function (...nodes: (Node | string)[]) {
 const root = createRoot(document.getElementById('root')!);
 const modal = () => document.querySelector<HTMLDialogElement>('dialog')!;
 const field = (label: string) => [...modal().querySelectorAll('.shift-details-meta > div')].find(el => el.querySelector('span')?.textContent === label)?.querySelector('strong')?.textContent;
+// Start → end times now appear only in the header line.
+const times = () => modal().querySelector('header p')?.textContent ?? '';
 const figure = (label: string) => [...modal().querySelectorAll('.shift-details-figures > div')].filter(el => el.querySelector('span')?.textContent === label).map(el => el.querySelector('strong')?.textContent);
 async function open(index: number) {
   const opener = document.getElementById(`open-${index}`)!;
@@ -86,8 +88,9 @@ void (async () => {
   document.getElementById('open-1')!.focus();
   assert(modal().contains(document.activeElement), 'Native modality contains focus');
   assert(modal().querySelector('[role="region"]')?.getAttribute('tabindex') === '0', 'Scroll region is keyboard focusable');
-  assert(field('Device') === base.deviceId && field('Created by') === 'Anita Rao' && field('Creator ID') === 'operator-42', 'Exact device and actual creator are shown');
-  assert(field('End time') === 'In progress' && field('Status') === 'Active', 'Active zero end remains in progress');
+  assert(field('Created by') === 'Anita Rao', 'Actual creator is shown');
+  assert(['Status', 'Day ID', 'Shift ID', 'Device', 'Creator ID', 'Start time', 'End time', 'Last bill time'].every(label => field(label) === undefined), 'Removed fields are not shown');
+  assert(times().endsWith('In progress'), 'Active zero end remains in progress in the header');
   assert(field('Bill range') === 'Not Available – B-28', 'Missing first bill has an individual placeholder');
   assert(field('Bill count') === '28' && field('Deleted bills')?.includes('17.12'), 'Bill counts and deletion figures are exact');
   assert(figure('Cash in hand')[0]?.includes('311.77') && figure('Total Sale')[0]?.includes('987.65'), 'Existing cash formula and supplied total sale remain unchanged');
@@ -98,7 +101,7 @@ void (async () => {
   holdFonts = true; printButton.click(); printButton.click(); await tick();
   assert(frames === 1 && printButton.disabled, 'Duplicate print clicks prepare one isolated document');
   releaseFonts(); await until(() => !printButton.disabled);
-  assert(prints === 1 && printedDocument!.body.textContent?.includes(base.deviceId) && !printedDocument!.body.textContent?.includes('REPORT CONTENT MUST NEVER PRINT'), 'Only selected shift is printed');
+  assert(prints === 1 && printedDocument!.body.textContent?.includes('Anita Rao') && !printedDocument!.body.textContent?.includes('REPORT CONTENT MUST NEVER PRINT'), 'Only selected shift is printed');
   assert(!printedDocument!.querySelector('button, footer') && printedDocument!.title.includes(base.deviceId), 'Print excludes controls and identifies device');
   printWindow!.dispatchEvent(new Event('afterprint'));
   holdFonts = false; failPrint = true; printButton.click();
@@ -107,9 +110,9 @@ void (async () => {
   failPrint = false; await close();
   assert(document.activeElement?.id === 'open-0', 'Close restores opener focus');
   await open(1);
-  assert(field('Device') === 'device-B' && field('Shift ID') === 'shift-B', 'Duplicate shift number retains selected device identity');
-  assert(field('Created by') === 'Not Available' && field('Creator ID') === 'Not Available', 'Missing creator never falls back to current login');
-  assert(field('Status') === 'Closed' && field('End time') === 'Not Available' && field('Start time') === 'Not Available' && field('Last bill time') === 'Not Available', 'Closed zero end and invalid times are safe');
+  assert(field('Shift ID') === undefined && field('Day ID') === undefined, 'Day ID and Shift ID are not shown');
+  assert(field('Created by') === 'Not Available', 'Missing creator never falls back to current login');
+  assert(times() === 'Not Available → Not Available', 'Closed zero end and invalid times are safe');
   assert(field('Bill range') === 'B-1 – Not Available', 'Missing last bill has an individual placeholder');
   // Synthetic Escape has no browser default action; dispatch its native cancel event explicitly.
   modal().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -118,12 +121,12 @@ void (async () => {
   assert(document.activeElement?.id === 'open-1', 'Escape cancel path closes and restores focus');
   for (const index of [2, 3]) {
     await open(index);
-    assert(field('Start time') === 'Not Available' && field('End time') === 'Not Available', 'Invalid numeric timestamps are safe');
+    assert(times() === 'Not Available → Not Available', 'Invalid numeric timestamps are safe');
     assert(runWorkspaceBack(), 'Workspace Back handles dialog');
     await until(() => !document.querySelector('dialog'));
   }
   await open(4);
-  assert(field('Start time') !== 'Not Available' && field('End time') !== 'In progress' && field('End time') !== 'Not Available' && field('End time') !== field('Last bill time'), 'Valid explicit end remains visible and never uses last bill time');
+  assert(!times().includes('Not Available') && !times().includes('In progress'), 'Valid explicit start and end remain visible in the header');
   modal().querySelector('h2')!.click(); await tick();
   assert(!!document.querySelector('dialog'), 'Interior click leaves dialog open');
   modal().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: -1, clientY: -1 }));

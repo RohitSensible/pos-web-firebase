@@ -15,13 +15,13 @@ export declare function loadGoodsReceived(db: Firestore, outletId: string, profi
     documentId: string;
     supplierDraftId: string;
     suppliers: {
-        id: string;
-        alternateNumber: null;
         name: string;
         mobile: string;
         address: string;
         email: string;
         gstin: string;
+        id: string;
+        alternateNumber: null;
     }[];
     receipts: never[];
 }>;

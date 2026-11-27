@@ -56,6 +56,22 @@ function localDate(now: Timestamp, timeZone: string): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
+// Outlet subscription expiry is decided ONLY by the outlet's existing renewalDate
+// (epoch milliseconds), read from the already-loaded OUTLET record. The renewal date
+// is the last permitted calendar day in the outlet timezone: access is allowed for
+// that whole day and denied from the next calendar day. Missing or unusable values
+// never block access and are never replaced by any other field.
+const MAX_TIMESTAMP_MILLIS = 253402300799999; // Latest instant Firestore Timestamps support.
+export function assertSubscriptionActive(renewalDate: unknown, timeZone: string, now: Timestamp): void {
+  if (typeof renewalDate !== 'number' || !Number.isFinite(renewalDate) || renewalDate <= 0 || renewalDate > MAX_TIMESTAMP_MILLIS) return;
+  const renewal = Timestamp.fromMillis(renewalDate);
+  const renewalDay = localDate(renewal, timeZone);
+  if (localDate(now, timeZone) <= renewalDay) return;
+  const validUntil = new Intl.DateTimeFormat('en-IN', { timeZone, day: '2-digit', month: 'short', year: 'numeric' }).format(renewal.toDate());
+  throw new DailyUsageError(403, 'OUTLET_SUBSCRIPTION_EXPIRED', `Subscription Expired. Your outlet subscription has expired. Your subscription was valid until ${validUntil}. `
+    + 'Please contact your administrator to renew your subscription before continuing to use this outlet.');
+}
+
 // Shared transaction engine: every calculation is rerun after a transaction conflict.
 async function usageTransaction(db: Firestore, outletId: string, profileId: string | null,
   assigned: (profile: Record<string, unknown>) => string[], raw: unknown = {}, clock = () => Timestamp.now(), operation?: z.infer<typeof operationSchema>, requireAllowance = false, readOnly = false, logoRead = readOnly) {
@@ -90,6 +106,9 @@ async function usageTransaction(db: Firestore, outletId: string, profileId: stri
     const timeZone = resolveUsageTimeZone(outlet.country);
     const now = clock(); // Recalculate inside every retry, including retries across midnight.
     const date = localDate(now, timeZone);
+    // Subscription expiry (renewalDate only). Checked before any transaction write.
+    // Session stop stays permitted so an expired outlet can still release its lease.
+    if (operation?.action !== 'stop') assertSubscriptionActive(outlet.renewalDate, timeZone, now);
     let reset = false;
     if (stored !== undefined) {
       const parsed = usageSchema.safeParse(stored);

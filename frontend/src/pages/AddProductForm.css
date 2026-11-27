@@ -121,3 +121,26 @@
     .add-product-modal:not(.edit-product-modal) .product-premises-pricing-fields { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
   }
 }
+
+/* Compact Edit Product layout (layout only). Wide editors use three fields per row;
+   the product image section takes one column instead of the full row. Narrow
+   editors (700px and below) keep the existing single full-width column. */
+@container product-editor (min-width: 701px) {
+  .edit-product-modal .local-image-picker { grid-column: auto; min-width: 0; }
+}
+@container product-editor (min-width: 1100px) {
+  .edit-product-modal > form > .modal-body { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 20px; }
+  .edit-product-modal .product-inventory { grid-column: auto; padding: 10px 14px; }
+}
+/* Edit Product: show the image section in the top-right corner, beside the product
+   name, so it is visible without scrolling. Layout only; the picker keeps its own
+   "Product image" label, so the separate bottom heading is hidden here. */
+@container product-editor (min-width: 701px) {
+  .edit-product-modal > form > .modal-body > .local-image-picker { grid-column: -2 / -1; grid-row: 2 / span 2; align-self: start; }
+  /* Left of the image: Selling | Wholesale, then MRP | Purchase, below the names. */
+  /* "Default price set to all premises" and Search Code share the right column, level with Purchase Price. */
+  .edit-product-modal > form > .modal-body > label.product-checkbox.product-wide { grid-column: -2 / -1; grid-row: 3; align-self: end; justify-self: start; width: calc(50% - 10px); }
+  .edit-product-modal > form > .modal-body > .form-field:has(> #product-code) { grid-column: -2 / -1; grid-row: 3; align-self: end; justify-self: end; width: calc(50% - 10px); }
+  .edit-product-modal > form > .modal-body > .product-pricing-fields { grid-column: 1 / -2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; }
+  .edit-product-modal > form > .modal-body > .product-section-heading:has(+ .local-image-picker) { display: none; }
+}

@@ -501,3 +501,21 @@ test('missing or invalid optional source barcode leaves the new barcode blank', 
     assert.equal(newProducts(f)[0]!.barcode, '');
   }
 });
+
+// ---- Destination outlet subscription expiry (renewalDate only, mock data). ----
+test('an expired destination subscription refuses the transfer before any record is written', async () => {
+  const f = fixture(); const destination = f.records.get('OUTLET/destination')!;
+  destination.renewalDate = Date.UTC(2000, 0, 1, 6, 30); destination.country = { timezone: 'Asia/Kolkata', currency: 'INR' };
+  const before = structuredClone(f.records);
+  await assert.rejects(f.transfer({ ...f.categories, categoryIds: ['c1'] }),
+    { status: 403, code: 'OUTLET_SUBSCRIPTION_EXPIRED', message: /valid until 01 Jan 2000/ });
+  await assert.rejects(f.transfer(f.productRequest), { status: 403, code: 'OUTLET_SUBSCRIPTION_EXPIRED' });
+  assert.deepEqual(f.writes, [], 'No transfer records are created');
+  assert.deepEqual(f.records, before, 'Source, destination and renewalDate are untouched');
+});
+test('a future or missing destination renewalDate keeps transfers working', async () => {
+  const future = fixture(); future.records.get('OUTLET/destination')!.renewalDate = Date.UTC(2100, 0, 1);
+  assert.equal((await future.transfer({ ...future.categories, categoryIds: ['c1'] })).created, 1);
+  const missing = fixture(); assert.ok(!('renewalDate' in missing.records.get('OUTLET/destination')!));
+  assert.equal((await missing.transfer({ ...missing.categories, categoryIds: ['c1'] })).created, 1);
+});

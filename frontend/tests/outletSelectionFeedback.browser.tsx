@@ -89,6 +89,43 @@ void (async () => {
   respond!(Response.json({ message: 'Session expired' }, { status: 401 }));
   await until(() => logoutCount === 2, 'Unauthorized read did not sign out');
   assert(logoutCount === 2, 'Unauthorized reads preserve session expiry handling');
+
+  // Dealer information (display only, mocked data).
+  const base = { branch: 'Pune', country: 'India', businessId: '', restaurantId: '', active: true, renewalDate: null, isPrimary: false };
+  const dealerOutlets: OutletSummary[] = [
+    { ...base, id: 'with-dealer', name: 'Dealer outlet', dealerCode: ' senbiz ', fssaiNo: '11223344556677', dealer: { name: 'Test Dealer', mobile: '+91 90000 00000', code: 'SENBIZ' } },
+    { ...base, id: 'code-only', name: 'Code only outlet', dealerCode: 'UNKNOWN1', fssaiNo: '', dealer: null },
+    { ...base, id: 'no-dealer', name: 'Direct outlet', dealerCode: '', fssaiNo: '', dealer: null },
+  ];
+  respond = undefined; selected = undefined;
+  render('dealers');
+  await until(() => respond, 'Dealer read missing');
+  respond!(Response.json({ success: true, data: { outlets: dealerOutlets } }));
+  await until(() => document.querySelectorAll('.outlet-card').length === 3, 'Dealer outlets did not render');
+  const card = (id: string) => document.querySelector<HTMLButtonElement>(`button[aria-label*="(${id})"]`)!.closest('.outlet-card')!;
+  const withDealer = card('with-dealer'), codeOnly = card('code-only'), noDealer = card('no-dealer');
+  const info = withDealer.querySelector<HTMLElement>('.outlet-dealer-info')!;
+  assert(info && getComputedStyle(info).display !== 'none' && info.textContent!.includes('Dealer Information'), 'Matched dealer shows a visible Dealer Information panel');
+  assert(info.textContent!.includes('Dealer Name') && info.textContent!.includes('Test Dealer') && info.textContent!.includes('Dealer Code') && info.textContent!.includes('SENBIZ'), 'Dealer name and code are displayed');
+  const phone = info.querySelector<HTMLAnchorElement>('a[href^="tel:"]')!;
+  assert(phone && phone.getAttribute('href') === 'tel:+919000000000' && phone.textContent === '+91 90000 00000' && info.textContent!.includes('Dealer No.'), 'Dealer number is a readable tel: link');
+  assert((withDealer.textContent!.match(/SENBIZ/g) ?? []).length === 1 && !withDealer.textContent!.includes('senbiz'), 'Dealer code is shown once (no duplicate row)');
+  assert(withDealer.textContent!.includes('11223344556677'), 'A non-empty FSSAI number is still shown');
+  const codeInfo = codeOnly.querySelector('.outlet-dealer-info')!;
+  assert(codeInfo && codeInfo.textContent!.includes('UNKNOWN1') && !codeInfo.textContent!.includes('Dealer Name') && !codeInfo.querySelector('a'), 'Without a matching dealer only the dealer code is shown');
+  assert(!noDealer.querySelector('.outlet-dealer-info') && !noDealer.querySelector('dl')!.textContent!.includes('—') && !noDealer.textContent!.includes('FSSAI'), 'No dealer section and no empty placeholder rows for outlets without a dealer');
+  assert([withDealer, codeOnly, noDealer].every(node => node.querySelectorAll('button').length === 1 && node.querySelector('button')!.textContent!.trim() === 'Open outlet'), 'Open outlet remains the only button in each card');
+  assert(withDealer.classList.contains('has-dealer') && codeOnly.classList.contains('has-dealer') && !noDealer.classList.contains('has-dealer'), 'Only outlets with a dealer code use the dealer panel layout');
+  const details = withDealer.querySelector('dl')!.getBoundingClientRect(), panel = info.getBoundingClientRect(), whole = withDealer.getBoundingClientRect();
+  if (window.innerWidth > 600 && window.innerHeight > 500) {
+    assert(panel.left >= details.right && panel.width <= whole.width * 0.36 && getComputedStyle(info).borderLeftStyle === 'solid', 'Desktop: narrow dealer panel sits on the right behind a divider');
+    assert(Math.abs(codeOnly.querySelector('.outlet-dealer-info')!.getBoundingClientRect().width - panel.width) < 1, 'Dealer panels share a consistent width');
+  } else {
+    assert(panel.top >= details.bottom && panel.right <= whole.right + 1, 'Phone: dealer panel is shown below the details, inside the card');
+  }
+  assert(document.querySelector('.outlet-selection-page')!.scrollWidth <= window.innerWidth, 'Dealer details fit without horizontal overflow');
+  (withDealer.querySelector('.outlet-card-footer button') as HTMLButtonElement).click();
+  assert(selected?.id === 'with-dealer', 'Opening an outlet with dealer details still works');
   root.unmount();
   assert(getDataLoadingSnapshot().tasks.length === 0, 'Unmount leaves no loading tasks');
   document.getElementById('test-results')!.textContent = JSON.stringify({ passed: checks.length, checks });

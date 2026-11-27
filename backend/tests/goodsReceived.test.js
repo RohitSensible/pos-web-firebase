@@ -363,4 +363,150 @@ test('legacy ID-as-number receipts acknowledge retries without rewriting history
     assert.deepEqual(f.records, before);
     assert.equal(f.writes.length, writes);
 });
+const automaticReceipt = (documentId = input.documentId) => ({ documentId, supplier, items: input.items });
+const novemberClock = () => new Date('2026-11-05T05:30:00Z');
+test('automatic receipts save Android default-format numbers separately from IDs with the same stock writes and fields', async () => {
+    const automatic = fixture(), supplied = fixture();
+    const result = await saveGoodsReceived(automatic.run, 'outlet', 'user', assigned, automaticReceipt(), novemberClock);
+    await saveGoodsReceived(supplied.run, 'outlet', 'user', assigned, { ...input, goodsReceivedNo: '2611051' }, novemberClock);
+    assert.equal(result.goodsReceivedNo, '2611051');
+    assert.notEqual(result.goodsReceivedNo, result.documentId);
+    assert.deepEqual(automatic.records, supplied.records);
+    assert.deepEqual(automatic.writes, supplied.writes);
+    assert.equal(automatic.writes.length, 2, 'Only the receipt and its existing product stock are written');
+    const { stockMovementRecord } = await import('../src/stockMovementReport.js');
+    assert.equal(stockMovementRecord(result.documentId, automatic.records.get(`${base}/${result.documentId}`)).transactionNo, '2611051');
+});
+test('automatic sequence continues across dates and ignores IDs, invalid dates and non-default formats without rewriting history', async () => {
+    const f = fixture();
+    for (const [id, number] of [
+        ['android-one', '2611045'], ['android-two', 26110312], ['prefixed', 'PUR-999'], ['estimate', 'estimate'],
+        ['invalid-date', '26133299999'], ['invalid-day', '26023099999'], ['missing', undefined],
+        ['26110499999999999999', '26110499999999999999'], ['copied-device', '26110499999'],
+    ])
+        f.records.set(`${base}/${id}`, { type: 'STOCK-IN', goodsReceivedNo: number,
+            ...(id === 'copied-device' ? { deviceId: number } : {}) });
+    f.records.set('OUTLET/other/GOODS_RECEIVED/foreign', { goodsReceivedNo: '26110499999' });
+    const history = structuredClone(f.records);
+    const result = await saveGoodsReceived(f.run, 'outlet', 'user', assigned, automaticReceipt(), novemberClock);
+    assert.equal(result.goodsReceivedNo, '26110513');
+    for (const [path, fields] of history)
+        if (path !== 'OUTLET/outlet/PRODUCT/product')
+            assert.deepEqual(f.records.get(path), fields);
+    const next = await saveGoodsReceived(f.run, 'outlet', 'user', assigned, automaticReceipt('N'.repeat(20)), () => new Date('2026-11-05T20:00:00Z'));
+    assert.equal(next.goodsReceivedNo, '26110614', 'Existing Asia/Kolkata business date changes; the purchase sequence does not reset');
+});
+test('lost-response retries recover the committed number before allocating, even after another receipt and a date change', async () => {
+    const f = fixture();
+    f.records.set(`${base}/android`, { goodsReceivedNo: '2611045' });
+    const body = automaticReceipt();
+    f.loseResponse();
+    await assert.rejects(saveGoodsReceived(f.run, 'outlet', 'user', assigned, body, novemberClock), /Response lost/);
+    const saved = structuredClone(f.records.get(`${base}/${body.documentId}`));
+    assert.equal(saved.goodsReceivedNo, '2611056');
+    f.records.set(`${base}/later-android`, { goodsReceivedNo: '26110599' });
+    const result = await saveGoodsReceived(f.run, 'outlet', 'user', assigned, body, () => { throw new Error('Must not allocate on a retry'); });
+    assert.equal(result.alreadySaved, true);
+    assert.equal(result.goodsReceivedNo, '2611056');
+    assert.deepEqual(f.records.get(`${base}/${body.documentId}`), saved);
+    assert.equal(f.records.get('OUTLET/outlet/PRODUCT/product').currentStock, 61);
+    assert.equal(f.writes.length, 2);
+    await assert.rejects(saveGoodsReceived(f.run, 'outlet', 'user', assigned, { ...body, items: [{ ...body.items[0], quantity: 1 }] }, novemberClock), /different receipt/);
+});
+test('automatic receipts support a null supplier and failed commits leave both stock and numbering history untouched', async () => {
+    const f = fixture(), before = structuredClone(f.records);
+    f.fail();
+    await assert.rejects(saveGoodsReceived(f.run, 'outlet', 'user', assigned, { ...automaticReceipt(), supplier: null }, novemberClock), /Commit failed/);
+    assert.deepEqual(f.records, before);
+    assert.equal(f.writes.length, 0);
+    const healthy = fixture();
+    const result = await saveGoodsReceived(healthy.run, 'outlet', 'user', assigned, { ...automaticReceipt(), supplier: null }, novemberClock);
+    assert.equal(result.goodsReceivedNo, '2611051');
+    assert.equal(healthy.records.get(`${base}/${result.documentId}`).supplier, null);
+});
+test('existing supplied prefixes and estimates remain unchanged and duplicate numbers still cause no stock writes', async () => {
+    for (const number of ['PUR-41', 'estimate', '00038']) {
+        const f = fixture();
+        const result = await f.save({ ...input, goodsReceivedNo: number });
+        assert.equal(result.goodsReceivedNo, number);
+        const before = structuredClone(f.records), writes = f.writes.length;
+        await assert.rejects(f.save({ ...input, documentId: 'N'.repeat(20), goodsReceivedNo: number }), /receipt number/);
+        assert.deepEqual(f.records, before);
+        assert.equal(f.writes.length, writes);
+    }
+});
+test('automatic numbering preserves long counter precision and fails without writes at Android long exhaustion', async () => {
+    const f = fixture();
+    f.records.set(`${base}/android`, { goodsReceivedNo: '2611049007199254740992' });
+    const result = await saveGoodsReceived(f.run, 'outlet', 'user', assigned, automaticReceipt(), novemberClock);
+    assert.equal(result.goodsReceivedNo, '2611059007199254740993');
+    const exhausted = fixture();
+    exhausted.records.set(`${base}/android`, { goodsReceivedNo: '2611049223372036854775807' });
+    const before = structuredClone(exhausted.records);
+    await assert.rejects(saveGoodsReceived(exhausted.run, 'outlet', 'user', assigned, automaticReceipt(), novemberClock), /sequence.*supported range/);
+    assert.deepEqual(exhausted.records, before);
+    assert.equal(exhausted.writes.length, 0);
+});
+test('REST transaction retries a conflicting receipt query and gives simultaneous disjoint-product saves distinct numbers', async () => {
+    const initial = fixture();
+    initial.records.set(`${base}/android`, { goodsReceivedNo: '2611045' });
+    initial.records.set('OUTLET/outlet/PRODUCT/other-product', { name: 'Other', stockable: true, weighable: false, currentStock: 10 });
+    const records = initial.records;
+    const database = 'projects/test/databases/(default)', documentRoot = `${database}/documents/`;
+    let revision = 0, starts = 0, conflicts = 0;
+    const transactions = new Map();
+    const wire = (value) => value === null ? { nullValue: null }
+        : typeof value === 'string' ? { stringValue: value } : typeof value === 'boolean' ? { booleanValue: value }
+            : typeof value === 'number' ? { doubleValue: value } : Array.isArray(value) ? { arrayValue: { values: value.map(wire) } }
+                : { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([key, item]) => [key, wire(item)])) } };
+    const document = (path, fields) => ({ name: documentRoot + path,
+        fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, wire(value)])) });
+    const fetcher = async (url, init) => {
+        const address = new URL(String(url)), body = JSON.parse(String(init?.body ?? '{}'));
+        if (address.pathname.endsWith(':beginTransaction')) {
+            const transaction = `txn-${++starts}`;
+            transactions.set(transaction, { revision, snapshot: structuredClone(records) });
+            return Response.json({ transaction });
+        }
+        if (address.pathname.endsWith(':rollback'))
+            return Response.json({});
+        const transactionId = body.transaction ?? address.searchParams.get('transaction');
+        const state = transactions.get(transactionId);
+        assert.ok(state);
+        if (address.pathname.endsWith(':runQuery'))
+            return Response.json([...state.snapshot]
+                .filter(([path]) => path.startsWith(`${base}/`)).map(([path, fields]) => ({ document: document(path, fields) })));
+        if (address.pathname.endsWith(':commit')) {
+            // Model Firestore's serializable query snapshot, including newly inserted
+            // receipts; different products alone must not make allocation appear safe.
+            if (state.revision !== revision) {
+                conflicts++;
+                return Response.json({ error: { status: 'ABORTED' } }, { status: 409 });
+            }
+            for (const write of body.writes) {
+                const path = write.update.name.slice(documentRoot.length);
+                assert.equal(records.has(path), write.currentDocument.exists);
+                const values = Object.fromEntries(Object.entries(write.update.fields).map(([key, value]) => [key, decode(value)]));
+                records.set(path, write.currentDocument.exists ? { ...records.get(path), ...values } : values);
+            }
+            revision++;
+            return Response.json({});
+        }
+        const path = decodeURIComponent(address.pathname.split('/documents/')[1]);
+        const fields = state.snapshot.get(path);
+        return fields ? Response.json(document(path, fields)) : Response.json({}, { status: 404 });
+    };
+    const run = premisesTransactionRunner(database, async () => 'mock-token', fetcher);
+    const results = await Promise.all([
+        saveGoodsReceived(run, 'outlet', 'user', assigned, automaticReceipt(), novemberClock),
+        saveGoodsReceived(run, 'outlet', 'user', assigned, { ...automaticReceipt('N'.repeat(20)),
+            items: [{ productId: 'other-product', quantity: 2, cost: 0, price: 0 }] }, novemberClock),
+    ]);
+    assert.equal(conflicts, 1);
+    assert.equal(starts, 3);
+    assert.deepEqual(results.map(result => result.goodsReceivedNo).sort(), ['2611056', '2611057']);
+    assert.equal(records.get('OUTLET/outlet/PRODUCT/product').currentStock, 61);
+    assert.equal(records.get('OUTLET/outlet/PRODUCT/other-product').currentStock, 12);
+    assert.equal([...records.keys()].filter(path => path.startsWith(`${base}/`)).length, 3);
+});
 //# sourceMappingURL=goodsReceived.test.js.map

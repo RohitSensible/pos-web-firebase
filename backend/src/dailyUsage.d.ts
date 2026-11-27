@@ -7,6 +7,7 @@ export declare class DailyUsageError extends ProductCreationError {
     constructor(status: number, code: string, message: string, dailyLimitApplies?: boolean | undefined);
 }
 export declare function resolveUsageTimeZone(country: unknown, serverZone?: () => string): string;
+export declare function assertSubscriptionActive(renewalDate: unknown, timeZone: string, now: Timestamp): void;
 export declare function initializeOutletDailyUsage(db: Firestore, outletId: string, profileId: string | null, assigned: (profile: Record<string, unknown>) => string[], raw?: unknown, clock?: () => Timestamp): Promise<{
     outletId: string;
     initialized: boolean;
@@ -32,7 +33,9 @@ export declare function initializeOutletDailyUsage(db: Firestore, outletId: stri
     expiresAt?: number;
     sequence?: number;
 }>;
-export declare function operateOutletDailyUsage(db: Firestore, outletId: string, profileId: string | null, assigned: (profile: Record<string, unknown>) => string[], raw: unknown, clock?: () => Timestamp): Promise<{
+export declare function operateOutletDailyUsage(db: Firestore, outletId: string, profileId: string | null, assigned: (profile: Record<string, unknown>) => string[], raw: unknown, clock?: () => Timestamp, options?: {
+    readOnly?: boolean;
+}): Promise<{
     outletId: string;
     initialized: boolean;
     reset: boolean;

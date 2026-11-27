@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { productFields } from './productDefaults.js';
 import { parseProductCsv, namedPremisesHeaders, premisesPriceKey } from '../../frontend/src/pages/productCsvPreview.js';
 import { categoryNameKey, planImportCategories } from './productImportCategories.js';
+import { withStoredPremisesNames } from './productImportPremises.js';
 // Approved for user-triggered, create-only imports into the existing PRODUCT collection.
 export const PRODUCT_IMPORT_WRITES_ENABLED = true;
 // Automatic Search Codes do not distinguish otherwise identical products.
@@ -29,7 +30,7 @@ export function validateProductImport(source, categories, taxes = [], mode = 'st
         }
         if (Number(c[2]) !== Number(c[3]))
             errors.push({ column: 'Price 1', message: 'Price 1 must equal Default Price for the supplied single-entry priceTable. A separate Price 1 mapping has not been supplied.' });
-        if (c[10]?.toLowerCase() !== 'number')
+        if (c[10]?.trim().toLowerCase() !== 'number')
             errors.push({ column: 'Unit Type', message: 'Only number (unitId 2) is supported by the supplied product template.' });
         if (Number(c[11]) !== 0)
             errors.push({ column: 'Stock', message: 'Only zero opening stock is supported until the stock-initialization workflow is specified.' });
@@ -91,7 +92,8 @@ export async function checkAuthorizedProductImport(profileId, outletId, source, 
     }
     if (!local.categoryChecked)
         return { status: 422, body: { success: false, data: local } };
-    const [categories, taxes] = await Promise.all([deps.readCategories(outletId), deps.readTaxes()]);
+    const [categories, taxes, premises] = await Promise.all([deps.readCategories(outletId), deps.readTaxes(),
+        mode === 'premises' && deps.readPremises ? deps.readPremises(outletId) : []]);
     const plan = planImportCategories(source, categories, mode);
     const data = { ...validateProductImport(source, plan.previewCategories, taxes, mode), categorySummary: { reused: plan.reused, toCreate: plan.missing.length } };
     if (plan.issues.length) {
@@ -101,6 +103,9 @@ export async function checkAuthorizedProductImport(profileId, outletId, source, 
         data.documents = [];
     }
     if (data.canUpload) {
+        // Price keys follow existing premises spelling, so retries match saved products.
+        if (premises.length)
+            data.documents = withStoredPremisesNames(namedPremisesHeaders(parseProductCsv(source, mode).headers), premises.map(premise => ({ fields: { name: premise.name } })), data.documents);
         const existing = await deps.readProducts(outletId);
         try {
             data.documents = allocateProductCodes(outletId, data.documents, existing);

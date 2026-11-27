@@ -47,18 +47,21 @@ for (const method of ['get', 'patch']) {
   });
 }
 
-function loginFixture(profile = { active: true, id: 'public-user', name: 'Current Name', email: 'current@example.com', quickPin: '1234', roll: 'admin' }) {
+function loginFixture(profile = { active: true, id: 'public-user', name: 'Current Name', email: 'current@example.com', quickPin: '1234', roll: 'admin', outletId: 'outlet-1' }, others = [], outlets = ['outlet-1']) {
   const route = tree.statements.find(n => ts.isExpressionStatement(n) && ts.isCallExpression(n.expression)
     && n.expression.expression.getText(tree) === 'app.post' && n.expression.arguments[0]?.text === '/api/auth/login');
   const schema = tree.statements.find(n => ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(tree) === 'loginSchema'));
   const role = tree.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'profileRole');
-  const js = ts.transpileModule(`${schema.getText(tree)}\n${role.getText(tree)}\nconst handler = ${route.expression.arguments[1].getText(tree)};`,
+  const assigned = tree.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'assignedOutletIds');
+  const js = ts.transpileModule(`${schema.getText(tree)}\n${role.getText(tree)}\n${assigned.getText(tree)}\nconst handler = ${route.expression.arguments[1].getText(tree)};`,
     { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.None } }).outputText;
   const deps = { z, jwt, JWT_SECRET: 'isolated-test-key', getFirebaseApp: () => ({}), getFirestoreDb: () => ({
-    collection: name => { assert.equal(name,'USER_PROFILE');return { where: (field, op, email) => {
+    // Read-only fake: no set/update/delete exist, so any write attempt would throw.
+    collection: name => name === 'OUTLET' ? { doc: id => ({ id }) } : (assert.equal(name,'USER_PROFILE'), { where: (field, op, email) => {
       assert.equal(field,'email');assert.equal(op,'==');
-      return { get: async () => ({ docs: profile.email === email ? [{ id: 'signed-profile', data: () => profile }] : [] }) };
-    } }; },
+      return { get: async () => ({ docs: [...others, { id: 'signed-profile', data: () => profile }].filter(doc => doc.data().email === email) }) };
+    } }),
+    getAll: async (...refs) => refs.map(ref => ({ id: ref.id, exists: outlets.includes(ref.id) })),
   }) };
   const handler = new Function(...Object.keys(deps), `${js};return handler;`)(...Object.values(deps));
   return async body => {
@@ -77,4 +80,21 @@ test('existing login still queries the current email and verifies the existing P
   assert.equal((await login({email:'old@example.com',quickPin:'1234'})).statusCode,401);
   assert.equal((await login({email:'bad-email',quickPin:'1234'})).statusCode,400);
   assert.equal((await loginFixture({active:false,email:'current@example.com',quickPin:'1234'})({email:'current@example.com',quickPin:'1234'})).statusCode,403);
+});
+test('login is refused when the matching account has no existing outlet, and prefers an account that has one',async()=>{
+  const base={active:true,id:'public-user',name:'Current Name',email:'current@example.com',quickPin:'1234',roll:'admin'};
+  const none=await loginFixture({...base,outletId:''})({email:'current@example.com',quickPin:'1234'});
+  assert.equal(none.statusCode,403);assert.equal(none.body.code,'NO_OUTLET_FOR_EMAIL');assert.ok(!none.body.data);
+  const deleted=await loginFixture({...base,outletId:'gone'},[],[])({email:'current@example.com',quickPin:'1234'});
+  assert.equal(deleted.statusCode,403);assert.equal(deleted.body.code,'NO_OUTLET_FOR_EMAIL');
+  const empty={id:'empty-profile',data:()=>({...base,id:'empty-user',outletId:''})};
+  const res=await loginFixture({...base,outlets:['outlet-1']},[empty])({email:'current@example.com',quickPin:'1234'});
+  assert.equal(res.statusCode,200);assert.equal(jwt.verify(res.body.data.token,'isolated-test-key').profileDocId,'signed-profile');
+  // Several accounts with the same email and PIN: the one with the most existing outlets is used; admin wins a tie.
+  const small={id:'small-profile',data:()=>({...base,roll:'user',outlets:['outlet-1']})};
+  const most=await loginFixture({...base,roll:'user',outlets:['outlet-1','outlet-2']},[small],['outlet-1','outlet-2'])({email:'current@example.com',quickPin:'1234'});
+  assert.equal(jwt.verify(most.body.data.token,'isolated-test-key').profileDocId,'signed-profile');
+  const tie=await loginFixture({...base,roll:'admin',outlets:['outlet-1']},[small])({email:'current@example.com',quickPin:'1234'});
+  assert.equal(jwt.verify(tie.body.data.token,'isolated-test-key').profileDocId,'signed-profile');
+  assert.equal((await loginFixture({...base,email:'',outletId:'outlet-1'})({email:'current@example.com',quickPin:'1234'})).statusCode,401,'A profile with no stored email can never sign in');
 });

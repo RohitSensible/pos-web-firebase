@@ -1,8 +1,9 @@
 import { useMobileSearch, searchRecords } from '../utils/useMobileSearch.ts';
 import { useDataLoading } from '../utils/useDataLoading.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, CalendarDays, LogOut, MapPin, RefreshCw, Search, Store, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Building2, CalendarDays, KeyRound, LogOut, MapPin, RefreshCw, Search, Store, Trash2, UserRound, X } from 'lucide-react';
 import type { UserSession } from './LoginPage.tsx';
+import { ActionConfirmation } from './ActionPopup.tsx';
 import './OutletSelectionPage.css';
 
 export interface OutletSummary {
@@ -17,6 +18,29 @@ export interface OutletSummary {
   active: boolean;
   renewalDate: number | null;
   isPrimary: boolean;
+  // Display-only details of an active dealer matched by dealerCode (null when none).
+  dealer?: { name: string; mobile: string; code: string } | null;
+}
+
+// Internal-team tool; its code is only downloaded when the server enables it for the account.
+const OutletAccessAdminDialog = lazy(() => import('./OutletAccessAdminDialog.tsx').then(module => ({ default: module.OutletAccessAdminDialog })));
+
+const dealerCodeOf = (outlet: OutletSummary) => outlet.dealer?.code || (outlet.dealerCode ?? '').trim();
+
+// Narrow right-side panel, shown only when the outlet has a dealer code. Without a
+// matching active dealer, only the code is shown. The number is a tel: link (no button).
+function DealerInformation({ outlet }: { outlet: OutletSummary }) {
+  const code = dealerCodeOf(outlet);
+  if (!code) return null;
+  const name = outlet.dealer?.name, mobile = outlet.dealer?.mobile;
+  return <aside className="outlet-dealer-info" aria-label={`Dealer information for ${outlet.name}`}>
+    <span className="outlet-dealer-title"><UserRound aria-hidden="true" />Dealer Information</span>
+    <div className="outlet-dealer-fields">
+      {name && <span><small>Dealer Name</small><strong>{name}</strong></span>}
+      {mobile && <span><small>Dealer No.</small><a href={`tel:${mobile.replace(/[^\d+]/g, '')}`}>{mobile}</a></span>}
+      <span><small>Dealer Code</small><strong>{code}</strong></span>
+    </div>
+  </aside>;
 }
 
 interface OutletSelectionPageProps {
@@ -37,6 +61,12 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
   useDataLoading(loading, 'Outlets');
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  // Set only from the server's outlet response for the internal admin account.
+  const [accessAdmin, setAccessAdmin] = useState(false);
+  const [accessDialog, setAccessDialog] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<OutletSummary | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState('');
   const mobileSearch = useMobileSearch();
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +74,33 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
     setSearchQuery('');
     searchInputRef.current?.focus();
   };
+  async function removeOutletAccess() {
+    if (!removeTarget) return;
+    setRemoveBusy(true);
+    setRemoveError('');
+    try {
+      const response = await fetch('/api/auth/outlet-access/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({ outletId: removeTarget.id }),
+      });
+      if (response.status === 401) {
+        onLogout();
+        return;
+      }
+      const result = await response.json() as { message?: string; data?: { outletId: string; alreadyRemoved: boolean } };
+      if (!response.ok || !result.data) {
+        setRemoveError(result.message || 'Unable to remove outlet access. Nothing was changed.');
+        return;
+      }
+      setRemoveTarget(null);
+      setReloadKey(value => value + 1);
+    } catch {
+      setRemoveError('Cannot reach the server. Refresh the outlet list before retrying.');
+    } finally {
+      setRemoveBusy(false);
+    }
+  }
 
   const filteredOutlets = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -81,7 +138,7 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
         const result = await response.json() as {
           success: boolean;
           message?: string;
-          data?: { outlets: OutletSummary[] };
+          data?: { outlets: OutletSummary[]; outletAccessAdmin?: boolean };
         };
 
         if (response.status === 401) {
@@ -93,6 +150,7 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
           return;
         }
         setOutlets(result.data.outlets);
+        setAccessAdmin(result.data.outletAccessAdmin === true);
       } catch (requestError) {
         if ((requestError as Error).name !== 'AbortError' && !timedOut) {
           setError('Cannot reach the server. Please try again.');
@@ -118,8 +176,16 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
           <span>Signed in as</span>
           <strong>{session.name}</strong>
         </div>
+        {accessAdmin && <button type="button" className="outlet-access-admin-button" onClick={() => setAccessDialog(true)}><KeyRound /> Outlet Access</button>}
         <button type="button" onClick={onLogout}><LogOut /> Sign out</button>
       </header>
+      {accessAdmin && accessDialog && <Suspense fallback={null}><OutletAccessAdminDialog token={session.token} onClose={() => setAccessDialog(false)}
+        onChanged={() => setReloadKey(value => value + 1)} onSessionExpired={onLogout} /></Suspense>}
+      {accessAdmin && removeTarget && <ActionConfirmation action="remove access to" item={removeTarget.name}
+        title="Remove outlet access?" confirmLabel="Remove Access" busy={removeBusy} error={removeError}
+        onConfirm={() => void removeOutletAccess()} onCancel={() => { setRemoveTarget(null); setRemoveError(''); }}>
+        <p>This removes the outlet only from this internal account. The outlet and other accounts remain unchanged. At least one outlet must remain assigned so this account can sign in.</p>
+      </ActionConfirmation>}
 
       <section className="outlet-selection-content" aria-busy={loading}>
         <div className="outlet-selection-title">
@@ -171,21 +237,36 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
         {!loading && !error && filteredOutlets.length > 0 && (
           <div className="outlet-card-grid">
             {filteredOutlets.map(outlet => (
-              <article className={`outlet-card ${!outlet.active ? 'inactive' : ''}`} key={outlet.id}>
-                <div className="outlet-card-heading">
-                  <span className="outlet-icon"><Building2 /></span>
-                  <div><h2>{outlet.name}</h2><p><MapPin /> {outlet.branch || outlet.country || 'Branch not specified'}</p></div>
-                  {outlet.isPrimary && <span className="primary-badge">Primary</span>}
+              <article className={`outlet-card ${!outlet.active ? 'inactive' : ''}${dealerCodeOf(outlet) ? ' has-dealer' : ''}`} key={outlet.id}>
+                {/* Body: outlet information (left) | divider | dealer panel (right, only with a dealer code). */}
+                <div className="outlet-card-body">
+                  <div className="outlet-card-main">
+                    <div className="outlet-card-heading">
+                      <span className="outlet-icon"><Building2 /></span>
+                      <div><h2>{outlet.name}</h2><p><MapPin /> {outlet.branch || outlet.country || 'Branch not specified'}</p></div>
+                      {outlet.isPrimary && <span className="primary-badge">Primary</span>}
+                    </div>
+                    <dl>
+                      <div><dt>Outlet ID</dt><dd>{outlet.id}</dd></div>
+                      <div><dt><CalendarDays /> Renewal</dt><dd>{formatDate(outlet.renewalDate)}</dd></div>
+                      {outlet.fssaiNo && <div className="outlet-extra-detail"><dt>FSSAI number</dt><dd>{outlet.fssaiNo}</dd></div>}
+                    </dl>
+                  </div>
+                  <DealerInformation outlet={outlet} />
                 </div>
-                <dl>
-                  <div><dt>Outlet ID</dt><dd>{outlet.id}</dd></div>
-                  <div className="outlet-extra-detail"><dt>Dealer code</dt><dd>{outlet.dealerCode || '—'}</dd></div>
-                  <div className="outlet-extra-detail"><dt>FSSAI number</dt><dd>{outlet.fssaiNo || '—'}</dd></div>
-                  <div><dt><CalendarDays /> Renewal</dt><dd>{formatDate(outlet.renewalDate)}</dd></div>
-                </dl>
+                {/* Full-width footer: status pill left, Open outlet at the card's right edge. */}
                 <div className="outlet-card-footer">
                   <span className={outlet.active ? 'active' : 'inactive'}>{outlet.active ? 'Active' : 'Inactive'}</span>
-                  <button type="button" disabled={!outlet.active} aria-label={`Open outlet ${outlet.name} (${outlet.id})`} onClick={() => onSelect(outlet)}>Open outlet</button>
+                  <div className="outlet-card-actions">
+                    {accessAdmin && <button type="button" className="outlet-remove-access"
+                      aria-label={`Remove access to ${outlet.name}`}
+                      title={outlets.length <= 1 ? 'At least one outlet must remain assigned so this account can sign in.' : 'Remove access to this outlet'}
+                      disabled={removeBusy || outlets.length <= 1}
+                      onClick={() => { setRemoveTarget(outlet); setRemoveError(''); }}>
+                      <Trash2 aria-hidden="true" /><span>Remove Access</span>
+                    </button>}
+                    <button type="button" disabled={!outlet.active} aria-label={`Open outlet ${outlet.name} (${outlet.id})`} onClick={() => onSelect(outlet)}>Open outlet</button>
+                  </div>
                 </div>
               </article>
             ))}

@@ -7,6 +7,8 @@ import { listOutletServicePoints, createOutletServicePoint, updateOutletServiceP
 import { productExportRouter } from './productExportRoutes.js';
 import { createWebUsageGuard } from "./webUsageMiddleware.js";
 import { initializeOutletDailyUsage, operateOutletDailyUsage, DailyUsageError } from "./dailyUsage.js";
+import { createDealerCache, dealerForCode, type DealerDirectory } from "./dealers.js";
+import { grantOutletAccess, isOutletAccessAdmin, lookupOutletAccess, removeOutletAccess } from "./outletAccessAdmin.js";
 import { readOutletMulticounter } from "./multicounter.js";
 import { verifyProductImagePin, requireProductImageAuthorization } from "./productImageAuthorization.js";
 import { verifyTransferPreviewPin } from "./transferPreviewPin.js";
@@ -237,17 +239,19 @@ app.post("/api/auth/login", async (req: Request, res: Response): Promise<void> =
   }
 
   try {
-    const snapshot = await getFirestoreDb()
+    const db = getFirestoreDb();
+    // Only a profile whose stored email field equals the entered email can sign in.
+    // A profile without a stored email is never matched, so it can never sign in.
+    const snapshot = await db
       .collection("USER_PROFILE")
       .where("email", "==", email.toLowerCase())
       .get();
 
-    const document = snapshot.docs.find(
+    const matches = snapshot.docs.filter(
       candidate => String(candidate.data().quickPin ?? "") === quickPin
     );
-    const profile = document?.data();
 
-    if (!document || !profile) {
+    if (matches.length === 0) {
       res.status(401).json({
         success: false,
         message: "Invalid email or quick PIN"
@@ -255,13 +259,37 @@ app.post("/api/auth/login", async (req: Request, res: Response): Promise<void> =
       return;
     }
 
-    if (profile.active !== true) {
+    const activeMatches = matches.filter(candidate => candidate.data().active === true);
+    if (activeMatches.length === 0) {
       res.status(403).json({
         success: false,
         message: "This user account is inactive"
       });
       return;
     }
+
+    // Sign in only to an account linked to at least one existing outlet. When the same
+    // email and PIN match several accounts, use the one with the most existing outlets
+    // (an admin account wins a tie; otherwise the earlier one).
+    // Read-only: OUTLET documents are only checked for existence.
+    const ranked = (await Promise.all(activeMatches.map(async candidate => {
+      const outletIds = assignedOutletIds(candidate.data());
+      const outlets = outletIds.length ? await db.getAll(...outletIds.map(outletId => db.collection("OUTLET").doc(outletId))) : [];
+      return { candidate, outlets: outlets.filter(outlet => outlet.exists).length,
+        admin: String(candidate.data().roll ?? "").trim().toLowerCase() === "admin" };
+    }))).filter(entry => entry.outlets > 0);
+    const document = ranked.reduce<(typeof ranked)[number] | undefined>((best, entry) => !best || entry.outlets > best.outlets
+      || (entry.outlets === best.outlets && entry.admin && !best.admin) ? entry : best, undefined)?.candidate;
+
+    if (!document) {
+      res.status(403).json({
+        success: false,
+        code: "NO_OUTLET_FOR_EMAIL",
+        message: "No outlet is linked to this email. Sign in with the email registered for your outlet, or contact your administrator."
+      });
+      return;
+    }
+    const profile = document.data();
 
     const userId = typeof profile.id === "string" && profile.id ? profile.id : document.id;
     const name = typeof profile.name === "string" && profile.name ? profile.name : email;
@@ -288,6 +316,23 @@ app.post("/api/auth/login", async (req: Request, res: Response): Promise<void> =
     });
   }
 });
+
+// Internal-team outlet access (admin accounts of the internal email only; re-checked on the
+// server for every request). lookup only reads; grant/remove update existing account outlet assignments.
+for (const [action, run] of [['lookup', lookupOutletAccess], ['grant', grantOutletAccess], ['remove', removeOutletAccess]] as const) {
+  app.post(`/api/auth/outlet-access/${action}`, async (req: Request, res: Response): Promise<void> => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = readAccessToken(req);
+    if (!token) { res.status(401).json({ success: false, message: 'Your session has expired. Please sign in again.' }); return; }
+    try {
+      res.json({ success: true, data: await run(getFirestoreDb(), token.profileDocId, assignedOutletIds, req.body) });
+    } catch (error) {
+      if (!(error instanceof ProductCreationError)) console.error(`Outlet access ${action} failed:`, error instanceof Error ? error.message : error);
+      res.status(error instanceof ProductCreationError ? error.status : 503).json({ success: false,
+        message: error instanceof ProductCreationError ? error.message : 'Unable to complete this request. Nothing was changed.' });
+    }
+  });
+}
 
 function readAccessToken(req: Request): PosTokenPayload | null {
   const authorization = req.header("authorization");
@@ -399,6 +444,9 @@ function assignedOutletIds(profile: Record<string, unknown>): string[] {
   return [...new Set(assignedIds)];
 }
 
+// In-memory, read-only DEALERS copy for outlet-card display (refreshed about every 10 minutes).
+const outletDealerCache = createDealerCache();
+
 // Returns only OUTLET documents assigned to the authenticated USER_PROFILE.
 app.get("/api/auth/outlets", async (req: Request, res: Response): Promise<void> => {
   const token = readAccessToken(req);
@@ -419,14 +467,20 @@ app.get("/api/auth/outlets", async (req: Request, res: Response): Promise<void> 
 
     const outletIds = assignedOutletIds(profile);
 
+    // Present only for the internal admin account; every other account's response is unchanged.
+    const outletAccessAdmin = isOutletAccessAdmin(profile) ? { outletAccessAdmin: true } : {};
+
     if (outletIds.length === 0) {
-      res.json({ success: true, data: { primaryOutletId: null, outlets: [] } });
+      res.json({ success: true, data: { primaryOutletId: null, outlets: [], ...outletAccessAdmin } });
       return;
     }
 
     const documents = await db.getAll(
       ...outletIds.map(outletId => db.collection("OUTLET").doc(outletId))
     );
+    // Display-only dealer details (read-only, cached in memory). Never blocks the list.
+    const dealers: DealerDirectory = documents.some(document => document.exists && stringValue(document.data()?.dealerCode).trim())
+      ? await outletDealerCache.read(db) : new Map();
     const outlets = documents
       .filter(document => document.exists)
       .map(document => {
@@ -437,6 +491,7 @@ app.get("/api/auth/outlets", async (req: Request, res: Response): Promise<void> 
           branch: stringValue(outlet.branch),
           country: stringValue(outlet.country),
           dealerCode: stringValue(outlet.dealerCode),
+          dealer: dealerForCode(dealers, outlet.dealerCode),
           fssaiNo: stringValue(outlet.fssaiNo),
           businessId: stringValue(outlet.businessId),
           restaurantId: stringValue(outlet.restaurant_id),
@@ -451,7 +506,8 @@ app.get("/api/auth/outlets", async (req: Request, res: Response): Promise<void> 
       success: true,
       data: {
         primaryOutletId: stringValue(profile.outletId) || null,
-        outlets
+        outlets,
+        ...outletAccessAdmin
       }
     });
   } catch (error) {

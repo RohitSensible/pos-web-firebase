@@ -12,11 +12,6 @@ export function productImageSizeLabel(file: Blob): string {
 // cost about 6 JPEG quality points at the same dimensions, so it reduced clarity.
 export const PRODUCT_IMAGE_START_QUALITY = 0.9;
 export const PRODUCT_IMAGE_MIN_QUALITY = 0.65;
-// WebP is the preferred output: at the same byte limit it keeps the full original
-// resolution. Measured in Chrome on real food photos, full-size WebP down to about
-// 0.30 looked cleaner than smaller images at higher quality (WebP softens rather
-// than blocks), so its floor is lower than JPEG's.
-export const PRODUCT_IMAGE_WEBP_MIN_QUALITY = 0.3;
 
 export type ProductImageType = 'image/jpeg' | 'image/webp' | 'image/png';
 // The declared type comes from the file extension, so the encoded bytes decide.
@@ -30,13 +25,6 @@ export async function detectProductImageType(file: Blob): Promise<ProductImageTy
 }
 export async function isJpegBytes(file: Blob): Promise<boolean> {
   return await detectProductImageType(file) === 'image/jpeg';
-}
-
-// Browsers without a WebP encoder (Safari) silently return PNG from toBlob, so
-// check the actual result each time and fall back to JPEG.
-export function canEncodeWebp(): Promise<boolean> {
-  const probe = document.createElement('canvas'); probe.width = probe.height = 1;
-  return new Promise(resolve => probe.toBlob(blob => resolve(blob?.type === 'image/webp'), 'image/webp', 0.8));
 }
 
 // JPEG size grows roughly with pixel count, so scale the longest side by the square
@@ -56,6 +44,24 @@ export function cropRegion(width: number, height: number, zoom: number, x: numbe
   return { size, x: (width - size) * Math.min(1, Math.max(0, x)), y: (height - size) * Math.min(1, Math.max(0, y)) };
 }
 
+// POS product tiles are about twice as wide as they are tall, and the device fills
+// each tile by cropping the image around its centre. Images uploaded in Original
+// mode are cropped to that shape here, so they fit tiles on every screen size and
+// the whole byte budget is spent on the part that is actually shown.
+export const PRODUCT_IMAGE_TILE_ASPECT = 2;
+const TILE_ASPECT_TOLERANCE = 0.02;
+
+// Centre crop of a full-image region to the tile shape (never stretched or enlarged).
+// Square crops chosen in the crop dialog have no width/height and are kept as chosen.
+export function tileCropRegion(crop: CropRegion): CropRegion {
+  if (crop.width === undefined || crop.height === undefined) return crop;
+  const ratio = crop.width / crop.height;
+  if (Math.abs(ratio / PRODUCT_IMAGE_TILE_ASPECT - 1) <= TILE_ASPECT_TOLERANCE) return crop;
+  const width = ratio > PRODUCT_IMAGE_TILE_ASPECT ? crop.height * PRODUCT_IMAGE_TILE_ASPECT : crop.width;
+  const height = ratio > PRODUCT_IMAGE_TILE_ASPECT ? crop.height : crop.width / PRODUCT_IMAGE_TILE_ASPECT;
+  return { x: crop.x + (crop.width - width) / 2, y: crop.y + (crop.height - height) / 2, size: Math.max(width, height), width, height };
+}
+
 export async function decodeProductImage(file: File): Promise<ImageBitmap> {
   if (!IMAGE_INPUT_TYPES.has(file.type)) throw new Error('Choose a JPEG, PNG, or WebP image.');
   if (file.size > 30 * 1024 * 1024) throw new Error('Choose an image smaller than 30 MB.');
@@ -72,21 +78,20 @@ function encode(canvas: HTMLCanvasElement, type = 'image/png', quality?: number)
     ? resolve(blob) : reject(new Error('Unable to process this image. Please try another image.')), type, quality));
 }
 
-// Every upload is a WebP (or a JPEG where the browser cannot encode WebP) within the
-// shared product image limit, whatever the source format. The Android POS must be
-// able to display WebP product images.
-export async function processProductImage(image: ImageBitmap, crop: CropRegion, source?: File): Promise<File> {
-  if (source && source.size <= PRODUCT_IMAGE_TARGET_BYTES && crop.x === 0 && crop.y === 0
-    && crop.width === image.width && crop.height === image.height && Math.max(image.width, image.height) <= 1600) {
-    // An uncropped JPEG or WebP original that already fits is kept byte-for-byte,
-    // labelled with its real type so the backend's content check accepts it.
-    const actual = await detectProductImageType(source);
-    if (actual === 'image/jpeg' || actual === 'image/webp') {
-      return source.type === actual ? source : new File([source], source.name, { type: actual });
-    }
+// The Android POS displays JPEG product images but not WebP (WebP uploads show its
+// "image failed" placeholder on the device), so every upload is a JPEG within the
+// shared product image limit, whatever the source format.
+export async function processProductImage(image: ImageBitmap, requestedCrop: CropRegion, source?: File): Promise<File> {
+  const crop = tileCropRegion(requestedCrop);
+  if (source && crop === requestedCrop && source.size <= PRODUCT_IMAGE_TARGET_BYTES && crop.x === 0 && crop.y === 0
+    && crop.width === image.width && crop.height === image.height && Math.max(image.width, image.height) <= 1600
+    && await isJpegBytes(source)) {
+    // An uncropped, tile-shaped real JPEG that already fits is kept byte-for-byte, labelled
+    // image/jpeg so the backend's content check accepts it. WebP and PNG are converted.
+    return source.type === 'image/jpeg' ? source : new File([source], source.name, { type: 'image/jpeg' });
   }
-  const type = await canEncodeWebp() ? 'image/webp' : 'image/jpeg';
-  const minimumQuality = type === 'image/webp' ? PRODUCT_IMAGE_WEBP_MIN_QUALITY : PRODUCT_IMAGE_MIN_QUALITY;
+  const type = 'image/jpeg';
+  const minimumQuality = PRODUCT_IMAGE_MIN_QUALITY;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Image editing is unavailable in this browser.');
@@ -98,7 +103,7 @@ export async function processProductImage(image: ImageBitmap, crop: CropRegion, 
     context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
     // Every candidate comes directly from the decoded original, never encoded output.
     // Honor the chosen crop or the full source proportions without stretching.
-    // Transparent areas become white (as before), for both WebP and the JPEG fallback.
+    // JPEG has no alpha, so transparent areas become white rather than black.
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, crop.x, crop.y, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
@@ -107,7 +112,7 @@ export async function processProductImage(image: ImageBitmap, crop: CropRegion, 
     if (!blob.size || blob.size > PRODUCT_IMAGE_MAX_BYTES || blob.type !== type) {
       throw new Error(`Unable to prepare an image within ${LIMIT_LABEL}. Adjust the crop or choose a simpler image.`);
     }
-    return new File([blob], type === 'image/webp' ? 'product.webp' : 'product.jpg', { type });
+    return new File([blob], 'product.jpg', { type });
   };
   const nativeSize = Math.max(1, Math.floor(longestSide));
   // Resize from the decoded original; never return oversized output.

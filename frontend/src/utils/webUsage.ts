@@ -61,7 +61,7 @@ export class WebUsageClient {
         // still independently checked on every own-outlet request/heartbeat.
         if (targetOutlet === session.outletId && this.active && this.revision === revision && this.session?.outletId === session.outletId
           && this.session?.sessionId === session.sessionId && this.session?.generation === session.generation
-          && this.session?.sequence === session.sequence && body?.code?.startsWith('USAGE_')) {
+          && this.session?.sequence === session.sequence && (body?.code?.startsWith('USAGE_') || body?.code === 'OUTLET_SUBSCRIPTION_EXPIRED')) {
           // Deny further reads immediately, but retain the lease for logout cleanup.
           this.releaseSession = this.session; this.session = null;
           this.notify(new UsageRequestError(body.message || 'Unable to verify usage.', body.code, response.status,

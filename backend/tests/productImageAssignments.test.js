@@ -161,4 +161,19 @@ test('single-product operation keeps legacy references and rejects malformed ret
     assert.equal(f.documents.get('OUTLET/o/PRODUCT/a').image, result.image);
     await assert.rejects(uploadMasterImage(f.db, f.bucket, 'products', 'o', 'a', png, 'image/png', { requestId: '../unsafe', expectedReference: null }));
 });
+test('bulk and single product images are stored with a download token for the Android POS', async () => {
+    const f = fixture();
+    const saved = [];
+    const bucket = { file: (path) => {
+            const inner = f.bucket.file(path);
+            return { ...inner, save: (bytes, options) => { saved.push({ path, metadata: options.metadata }); return inner.save(bytes, options); } };
+        } };
+    const bulk = await assignProductImage(f.db, bucket, 'o', 'user', assigned, request([target('a'), target('b')]));
+    const single = await uploadMasterImage(f.db, bucket, 'products', 'o', 'c', Buffer.concat([png, Buffer.from([1])]), 'image/png', { requestId, expectedReference: null });
+    assert.deepEqual(saved.map(entry => entry.path), [`product_images/${bulk.image}`, `product_images/${single.image}`]);
+    for (const { metadata } of saved) {
+        assert.equal(metadata.contentType, 'image/png');
+        assert.match(metadata.metadata?.firebaseStorageDownloadTokens ?? '', /^[0-9a-f-]{36}$/);
+    }
+});
 //# sourceMappingURL=productImageAssignments.test.js.map

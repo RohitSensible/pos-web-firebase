@@ -53,6 +53,8 @@ function ScopedProductForm({ outletId, token, initialCategory, initialBarcode, s
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Shown in the image section only while the image itself is uploading or being removed.
+  const [imageBusyMessage, setImageBusyMessage] = useState('');
   useWorkspaceBack(true, () => { if (!saving) onCancel(); });
   const [retry, setRetry] = useState(0);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
@@ -141,6 +143,7 @@ function ScopedProductForm({ outletId, token, initialCategory, initialBarcode, s
         if (!product && selectedImage) createdForImageRetry.current = saved;
       }
       if (selectedImage) {
+        setImageBusyMessage(product && productImageReference(storedProduct?.fields) ? 'Updating image…' : 'Uploading image…');
         try {
           const image = await uploadMasterImage(outletId, 'products', saved.documentId, token, selectedImage, productImageReference(storedProduct?.fields) ?? null);
           const fields: Record<string, unknown> = { ...saved.fields, image }; delete fields.imagePath;
@@ -152,6 +155,7 @@ function ScopedProductForm({ outletId, token, initialCategory, initialBarcode, s
             : `Product was created, but image saving could not be confirmed. Retry to attach it without creating another product. ${(imageError as Error).message}`);
         }
       } else if (removeImage && productImageReference(saved.fields)) {
+        setImageBusyMessage('Removing image…');
         try { await removeMasterImage(outletId, 'products', saved.documentId, token); }
         catch (imageError) {
           if ((imageError as { status?: number }).status === 401) { onSessionExpired(); return; }
@@ -166,7 +170,7 @@ function ScopedProductForm({ outletId, token, initialCategory, initialBarcode, s
       imageBaseline.current = { selectedImage, removeImage };
       onCreated(saved);
     } catch (error) { setError((error as Error).message); }
-    finally { savingRef.current = false; setSaving(false); }
+    finally { savingRef.current = false; setSaving(false); setImageBusyMessage(''); }
   };
   const issue = (key: string) => errors[key] ? <span id={`product-${key}-error`} className="category-form-error" role="alert">{errors[key]}</span> : null;
   const text = (key: 'name' | 'price' | 'mrpPrice' | 'costPrice' | 'regionalName' | 'discount' | 'shortName' | 'hsnCode' | 'wholeSaleAmount' | 'onlinePrice' | 'barcode', label: string, numeric = false) => {
@@ -275,7 +279,7 @@ function ScopedProductForm({ outletId, token, initialCategory, initialBarcode, s
             existingImagePath={productImageReference(storedProduct?.fields)}
             imageEndpoint={product ? masterImageUrl(outletId, 'products', product.documentId) : undefined}
             token={token} onSelectedFile={setSelectedImage} onRemoveExisting={setRemoveImage} onSessionExpired={onSessionExpired}
-            disabled={saving || (!!product && !options)} />
+            disabled={saving || (!!product && !options)} busyMessage={imageBusyMessage || undefined} />
         </div>
         <div className="modal-footer"><button type="button" className="btn-secondary" disabled={saving} onClick={cancel}>Cancel</button>
           <button type="submit" className="btn-primary-add" disabled={saving || !options || !options.categories.length}>{saving ? (product ? 'Updating…' : 'Saving…') : !product && createdForImageRetry.current ? 'Retry Image Save' : product ? 'Update' : 'Save Product'}</button></div>

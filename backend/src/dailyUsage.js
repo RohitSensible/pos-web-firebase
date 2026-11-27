@@ -14,7 +14,8 @@ export class DailyUsageError extends ProductCreationError {
         this.dailyLimitApplies = dailyLimitApplies;
     }
 }
-const leaseSchema = z.object({ profileDocId: z.string().min(1).max(200), expiresAt: z.instanceof(Timestamp), lastSequence: z.number().int().nonnegative() }).strict();
+const leaseSchema = z.object({ profileDocId: z.string().min(1).max(200), expiresAt: z.instanceof(Timestamp), lastSequence: z.number().int().nonnegative(),
+    requestKey: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
 const operationSchema = z.discriminatedUnion('action', [
     z.object({ action: z.literal('start'), requestId: z.string().uuid() }).strict(),
     z.object({ action: z.literal('heartbeat'), sessionId: z.string().regex(/^[a-f0-9]{64}$/), generation: z.string().uuid(), sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).strict(),
@@ -61,8 +62,25 @@ function localDate(now, timeZone) {
     const part = (type) => parts.find(value => value.type === type).value;
     return `${part('year')}-${part('month')}-${part('day')}`;
 }
+// Outlet subscription expiry is decided ONLY by the outlet's existing renewalDate
+// (epoch milliseconds), read from the already-loaded OUTLET record. The renewal date
+// is the last permitted calendar day in the outlet timezone: access is allowed for
+// that whole day and denied from the next calendar day. Missing or unusable values
+// never block access and are never replaced by any other field.
+const MAX_TIMESTAMP_MILLIS = 253402300799999; // Latest instant Firestore Timestamps support.
+export function assertSubscriptionActive(renewalDate, timeZone, now) {
+    if (typeof renewalDate !== 'number' || !Number.isFinite(renewalDate) || renewalDate <= 0 || renewalDate > MAX_TIMESTAMP_MILLIS)
+        return;
+    const renewal = Timestamp.fromMillis(renewalDate);
+    const renewalDay = localDate(renewal, timeZone);
+    if (localDate(now, timeZone) <= renewalDay)
+        return;
+    const validUntil = new Intl.DateTimeFormat('en-IN', { timeZone, day: '2-digit', month: 'short', year: 'numeric' }).format(renewal.toDate());
+    throw new DailyUsageError(403, 'OUTLET_SUBSCRIPTION_EXPIRED', `Subscription Expired. Your outlet subscription has expired. Your subscription was valid until ${validUntil}. `
+        + 'Please contact your administrator to renew your subscription before continuing to use this outlet.');
+}
 // Shared transaction engine: every calculation is rerun after a transaction conflict.
-async function usageTransaction(db, outletId, profileId, assigned, raw = {}, clock = () => Timestamp.now(), operation, requireAllowance = false, readOnly = false) {
+async function usageTransaction(db, outletId, profileId, assigned, raw = {}, clock = () => Timestamp.now(), operation, requireAllowance = false, readOnly = false, logoRead = readOnly) {
     if (!profileId)
         throw new ProductCreationError(401, 'Your session has expired. Please sign in again.');
     if (!outletId || outletId.length > 200 || outletId.includes('/') || outletId === '.' || outletId === '..') {
@@ -76,16 +94,18 @@ async function usageTransaction(db, outletId, profileId, assigned, raw = {}, clo
     // This storage name does not establish or enable Web POS-only enforcement.
     const usageRef = outletRef.collection('SESSION').doc('dailyUsage');
     const outcome = await db.runTransaction(async (transaction) => {
-        const profile = (await transaction.get(db.collection('USER_PROFILE').doc(profileId))).data();
+        // One round trip for all three documents; each is still validated in order before use.
+        const [profileSnapshot, outletSnapshot, usageSnapshot] = await transaction.getAll(db.collection('USER_PROFILE').doc(profileId), outletRef, usageRef);
+        const profile = profileSnapshot.data();
         requireProductOutlet(profileId, outletId, profile, assigned);
-        const outlet = (await transaction.get(outletRef)).data();
+        const outlet = outletSnapshot.data();
         if (!outlet)
             throw new ProductCreationError(404, 'Outlet not found.');
         if (outlet.active !== true)
             throw new ProductCreationError(403, 'This outlet is inactive.');
         const exemptFromDailyLimit = outlet.eraseOutlet === true;
-        const stored = (await transaction.get(usageRef)).data();
-        if (readOnly && stored === undefined)
+        const stored = usageSnapshot.data();
+        if (logoRead && stored === undefined)
             throw new DailyUsageError(428, 'USAGE_SESSION_REQUIRED', 'Enter the outlet before loading its logo.');
         // Never silently grant a new allowance or migrate legacy data on entry.
         // An existing SESSION document is authoritative; legacy fields stay untouched.
@@ -95,6 +115,10 @@ async function usageTransaction(db, outletId, profileId, assigned, raw = {}, clo
         const timeZone = resolveUsageTimeZone(outlet.country);
         const now = clock(); // Recalculate inside every retry, including retries across midnight.
         const date = localDate(now, timeZone);
+        // Subscription expiry (renewalDate only). Checked before any transaction write.
+        // Session stop stays permitted so an expired outlet can still release its lease.
+        if (operation?.action !== 'stop')
+            assertSubscriptionActive(outlet.renewalDate, timeZone, now);
         let reset = false;
         if (stored !== undefined) {
             const parsed = usageSchema.safeParse(stored);
@@ -122,7 +146,7 @@ async function usageTransaction(db, outletId, profileId, assigned, raw = {}, clo
                 updatedAt: now, generation: randomUUID(), version: 1, sessions: {} };
         const initialized = stored === undefined || reset;
         const summary = () => ({ outletId, initialized, reset, date, timeZone, limitSeconds, usedSeconds: dailyUsage.usedSeconds,
-            ...(readOnly ? { outletName: outlet.name } : {}) });
+            ...(logoRead ? { outletName: outlet.name } : {}) });
         if (!operation) {
             if (!readOnly)
                 transaction.set(usageRef, { ...dailyUsage, updatedAt: FieldValue.serverTimestamp() });
@@ -177,15 +201,21 @@ async function usageTransaction(db, outletId, profileId, assigned, raw = {}, clo
             : Math.min(nowMs + WEB_USAGE_LEASE_SECONDS * 1000, nowMs + Math.round((limitSeconds - dailyUsage.usedSeconds) * 1000)));
         let sessionId;
         if (operation.action === 'start') {
-            sessionId = createHash('sha256').update(JSON.stringify([profileId, outletId, dailyUsage.generation, operation.requestId])).digest('hex');
+            const requestKey = createHash('sha256').update(JSON.stringify([profileId, outletId, dailyUsage.generation, operation.requestId])).digest('hex');
+            // Retry an active start idempotently, including leases made by older servers.
+            // A new incarnation gets a fresh identity after expiry or release, so delayed
+            // heartbeat/pagehide requests cannot address its replacement at sequence 0.
+            sessionId = Object.entries(sessions).find(([id, session]) => session.profileDocId === profileId
+                && (session.requestKey === requestKey || (id === requestKey && !session.requestKey)))?.[0]
+                ?? createHash('sha256').update(randomUUID()).digest('hex');
             if (!sessions[sessionId] && Object.keys(sessions).length >= 100) {
                 return failure(429, 'USAGE_SESSION_CAPACITY', 'Too many active Web POS sessions. Wait for unused sessions to expire.');
             }
-            sessions[sessionId] = { profileDocId: profileId, expiresAt, lastSequence: sessions[sessionId] ? sessions[sessionId].lastSequence + 1 : 0 };
+            sessions[sessionId] = { profileDocId: profileId, expiresAt, requestKey, lastSequence: sessions[sessionId] ? sessions[sessionId].lastSequence + 1 : 0 };
         }
         else if (operation.action === 'heartbeat') {
             sessionId = operation.sessionId;
-            sessions[sessionId] = { profileDocId: profileId, expiresAt, lastSequence: operation.sequence };
+            sessions[sessionId] = { ...sessions[sessionId], profileDocId: profileId, expiresAt, lastSequence: operation.sequence };
         }
         persist();
         // Response metadata only: never persist presentation policy in the usage document.
@@ -201,11 +231,15 @@ async function usageTransaction(db, outletId, profileId, assigned, raw = {}, clo
 export async function initializeOutletDailyUsage(db, outletId, profileId, assigned, raw = {}, clock = () => Timestamp.now()) {
     return usageTransaction(db, outletId, profileId, assigned, raw, clock);
 }
-export async function operateOutletDailyUsage(db, outletId, profileId, assigned, raw, clock = () => Timestamp.now()) {
+export async function operateOutletDailyUsage(db, outletId, profileId, assigned, raw, clock = () => Timestamp.now(), options = {}) {
     const parsed = operationSchema.safeParse(raw);
     if (!parsed.success)
         throw new DailyUsageError(422, 'USAGE_INVALID_REQUEST', 'Invalid usage action. Client counters and timestamps are not accepted.');
-    return usageTransaction(db, outletId, profileId, assigned, {}, clock, parsed.data);
+    // A read-only check enforces the same profile, outlet, lease and allowance rules
+    // without settling. Settlement is cumulative, so the next heartbeat or stop
+    // records the same used time; the check alone never changes stored accounting.
+    const readOnly = options.readOnly === true && parsed.data.action === 'check';
+    return usageTransaction(db, outletId, profileId, assigned, {}, clock, parsed.data, false, readOnly, false);
 }
 // Transfer previews retain their valid source lease, but cannot use its exemption
 // to read an exhausted destination. This internal check grants no session and

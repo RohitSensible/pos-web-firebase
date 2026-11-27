@@ -187,6 +187,11 @@ export async function readOutletLogo(bucket, outletName, outletId, variant = 'he
         return logoStorageError(error);
     }
 }
+// Firebase client SDKs (the Android POS) build download URLs from an object's
+// download token. Admin SDK uploads carry none unless it is set here.
+function storedImageMetadata(contentType) {
+    return { contentType, cacheControl: 'private, no-store', metadata: { firebaseStorageDownloadTokens: randomUUID() } };
+}
 export async function saveOutletLogo(bucket, outletName, outletId, variant, bytes, expectedGeneration, declaredType) {
     const path = outletLogoPath(outletName, outletId, variant);
     if (!/^(0|[1-9]\d*)$/.test(expectedGeneration))
@@ -196,7 +201,7 @@ export async function saveOutletLogo(bucket, outletName, outletId, variant, byte
         throw new ImageStorageError(415, 'Choose a valid JPEG, PNG, or WebP image.');
     try {
         await bucket.file(path).save(bytes, { resumable: false, validation: 'crc32c',
-            preconditionOpts: { ifGenerationMatch: expectedGeneration }, metadata: { contentType, cacheControl: 'private, no-store' } });
+            preconditionOpts: { ifGenerationMatch: expectedGeneration }, metadata: storedImageMetadata(contentType) });
         return { saved: true };
     }
     catch (error) {
@@ -273,7 +278,7 @@ export async function copyMasterImageFromPath(bucket, kind, sourceOutletId, sour
     const destinationFile = bucket.file(destinationImagePath);
     try {
         await destinationFile.save(source.bytes, { resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
-            metadata: { contentType: source.contentType, cacheControl: 'private, no-store' } });
+            metadata: storedImageMetadata(source.contentType) });
     }
     catch (error) {
         if (!isPreconditionFailure(error)) {
@@ -319,7 +324,7 @@ export async function storeVerifiedProductImage(bucket, filename, bytes, content
     if (!exists) {
         try {
             await object.save(bytes, { resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
-                metadata: { contentType, cacheControl: 'private, no-store' } });
+                metadata: storedImageMetadata(contentType) });
         }
         catch { /* A concurrent retry or lost response is resolved by exact verification below. */ }
     }
@@ -379,7 +384,7 @@ export async function uploadMasterImage(db, bucket, kind, outletId, documentId, 
     const object = bucket.file(imagePath);
     try {
         await object.save(bytes, { resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
-            metadata: { contentType: detectedType, cacheControl: 'private, no-store' } });
+            metadata: storedImageMetadata(detectedType) });
     }
     catch {
         throw new ImageStorageError(503, 'Firebase Storage could not accept the upload. Check the bucket name and backend service account permissions.');

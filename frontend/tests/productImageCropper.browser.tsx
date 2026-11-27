@@ -37,12 +37,12 @@ void (async () => {
     for (const type of ['image/png', 'image/jpeg', 'image/webp']) {
       const source = await fixture(w, h, false, type); const bitmap = await decodeProductImage(source);
       const result = await processProductImage(bitmap, cropRegion(w, h, 1, 0.5, 0.5));
-      assert(result.size <= PRODUCT_IMAGE_MAX_BYTES && result.type === 'image/webp' && result.name.endsWith('.webp'), 'Measured WebP result is within limit');
+      assert(result.size <= PRODUCT_IMAGE_MAX_BYTES && result.type === 'image/jpeg' && result.name.endsWith('.jpg'), 'Measured JPEG result is within limit');
       const decoded = await pixels(result); assert(decoded.width === Math.min(w, h) && decoded.height === decoded.width, 'Native square output');
       bitmap.close();
     }
   }
-  passed.push('JPEG, PNG and WebP portrait, landscape and square images decode and crop to square WebP images within 30 KB');
+  passed.push('JPEG, PNG and WebP portrait, landscape and square images decode and crop to square JPEGs within 30 KB');
   const source = await fixture(320, 160); const bitmap = await decodeProductImage(source);
   const left = await pixels(await processProductImage(bitmap, cropRegion(320, 160, 2, 0, 0)));
   const transparent = await pixels(await processProductImage(bitmap, cropRegion(320, 160, 2, 1, 1)));
@@ -173,7 +173,13 @@ void (async () => {
   button('Original')!.click(); button('Rotate Right')!.click(); await new Promise(resolve => setTimeout(resolve, 60));
   button('Save')!.click(); await waitFor(() => applied, 'rotated save');
   const rotatedBitmap = await decodeProductImage(applied!);
-  assert(rotatedBitmap.height > rotatedBitmap.width, 'Rotate Right turns a landscape image into a portrait saved image'); rotatedBitmap.close();
+  // 320x160 rotated right is 160x320 (red top half; bottom half white left, blue right), then centre-cropped to a
+  // 160x80 tile: rows 0-40 red, rows 40-80 white on the left and blue on the right. That pattern proves the rotation.
+  assert(rotatedBitmap.width === 160 && rotatedBitmap.height === 80, 'Rotated Original-mode save is a 2:1 tile of the rotated image');
+  const turned = document.createElement('canvas'); turned.width = 160; turned.height = 80; turned.getContext('2d')!.drawImage(rotatedBitmap, 0, 0); rotatedBitmap.close();
+  const px = (x: number, y: number) => turned.getContext('2d')!.getImageData(x, y, 1, 1).data;
+  assert(px(80, 15)[0]! > 200 && px(80, 15)[2]! < 60 && px(130, 65)[2]! > 200 && px(130, 65)[0]! < 60 && px(30, 65)[0]! > 225 && px(30, 65)[2]! > 225,
+    'Rotate Right is applied before the tile crop');
   passed.push('Prepare Product Image layout: header, aspect choice, zoom readout and rotation');
 
   // High-density screens: the preview's backing store follows devicePixelRatio (capped at 2×),

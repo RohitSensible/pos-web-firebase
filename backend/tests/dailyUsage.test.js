@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { initializeOutletDailyUsage, operateOutletDailyUsage, resolveUsageTimeZone } from '../src/dailyUsage.js';
+import { assertSubscriptionActive, initializeOutletDailyUsage, operateOutletDailyUsage, resolveUsageTimeZone } from '../src/dailyUsage.js';
 import { createWebUsageGuard } from '../src/webUsageMiddleware.js';
 import { DAILY_WEB_USAGE_ENABLED } from '../../shared/webUsageFeature.js';
 const instant = (value) => Timestamp.fromDate(new Date(value));
@@ -32,11 +32,12 @@ function fixture() {
         }, runTransaction: (callback) => {
             const operation = queue.then(async () => {
                 let pending = [];
-                const transaction = { get: async (ref) => {
-                        assert.equal(pending.length, 0);
-                        reads.push(ref.path);
-                        return { data: () => records.get(ref.path) };
-                    }, set: (ref, patch) => {
+                const get = async (ref) => {
+                    assert.equal(pending.length, 0);
+                    reads.push(ref.path);
+                    return { data: () => records.get(ref.path) };
+                };
+                const transaction = { get, getAll: (...refs) => Promise.all(refs.map(get)), set: (ref, patch) => {
                         assert.equal(ref.path, usagePath, 'Every usage write targets only the stable SESSION document');
                         pending.push({ path: ref.path, patch });
                     } };
@@ -65,7 +66,7 @@ function fixture() {
     return { db, records, writes, reads, outlet: () => records.get('OUTLET/actual-document'),
         usage: () => records.get(usagePath), setUsage: (value) => records.set(usagePath, value),
         initialize: (raw = {}, user = 'user', id = 'actual-document') => initializeOutletDailyUsage(db, id, user, assigned, raw, () => now),
-        operate: (raw, user = 'user') => operateOutletDailyUsage(db, 'actual-document', user, assigned, raw, () => now),
+        operate: (raw, user = 'user', options = {}) => operateOutletDailyUsage(db, 'actual-document', user, assigned, raw, () => now, options),
         time: (value) => { now = instant(value); }, fail: () => { fail = true; }, conflict: (fn) => { retry = fn; } };
 }
 test('creates SESSION/dailyUsage using the actual outlet document ID and preserves the entire outlet', async () => {
@@ -400,6 +401,124 @@ test('entry starts a bounded lease; heartbeat settles elapsed time; checks do no
     assert.equal(saved.usedSeconds, 20);
     assert.equal(saved.sessions[s.sessionId].expiresAt.toMillis(), start.toMillis() + 40_000);
 });
+test('read-only checks deny exactly what read-write checks deny, write nothing, and leave the settled total unchanged', async () => {
+    const outcome = (operation) => operation.then(() => 'allowed', (error) => [error.status, error.code]);
+    const run = async (readOnly) => {
+        const f = fixture();
+        const s = await startSession(f);
+        f.time('2026-10-19T10:00:10Z');
+        const hb = await f.operate(lifecycle(s, 'heartbeat'));
+        const writes = f.writes.length, before = JSON.stringify(f.usage());
+        f.time('2026-10-19T10:00:15Z');
+        const results = [await outcome(f.operate(lifecycle(hb, 'check'), 'user', { readOnly })),
+            await outcome(f.operate({ ...lifecycle(hb, 'check'), generation: crypto.randomUUID() }, 'user', { readOnly })),
+            await outcome(f.operate({ ...lifecycle(hb, 'check'), sessionId: 'f'.repeat(64) }, 'user', { readOnly })),
+            await outcome(f.operate(lifecycle(hb, 'check'), 'stranger', { readOnly }))];
+        if (readOnly) {
+            assert.equal(f.writes.length, writes, 'read-only checks never write');
+            assert.equal(JSON.stringify(f.usage()), before);
+        }
+        f.time('2026-10-19T10:00:20Z');
+        const settled = await f.operate(lifecycle(hb, 'heartbeat'));
+        f.time('2026-10-19T10:01:00Z');
+        results.push(await outcome(f.operate(lifecycle(settled, 'check'), 'user', { readOnly })));
+        const exhausted = fixture();
+        const e = await startSession(exhausted);
+        exhausted.usage().usedSeconds = 1799.5;
+        exhausted.time('2026-10-19T10:00:01Z');
+        results.push(await outcome(exhausted.operate(lifecycle(e, 'check'), 'user', { readOnly })));
+        return { results, used: settled.usedSeconds };
+    };
+    const [readWrite, readOnly] = [await run(false), await run(true)];
+    assert.deepEqual(readOnly, readWrite);
+    assert.equal(readOnly.used, 20);
+    assert.equal(readOnly.results[0], 'allowed');
+    assert.ok(readOnly.results.slice(1).every(result => result !== 'allowed'), 'forged, foreign, expired and exhausted checks are denied');
+    assert.deepEqual(readOnly.results.at(-1), [403, 'USAGE_LIMIT_REACHED']);
+    assert.deepEqual(readOnly.results.at(-2), [428, 'USAGE_SESSION_EXPIRED']);
+});
+test('only check actions can skip the write; lifecycle actions always persist', async () => {
+    const f = fixture();
+    const s = await startSession(f);
+    const writes = f.writes.length;
+    f.time('2026-10-19T10:00:10Z');
+    await f.operate(lifecycle(s, 'heartbeat'), 'user', { readOnly: true });
+    assert.equal(f.writes.length, writes + 1);
+    assert.equal(f.usage().usedSeconds, 10);
+});
+test('read-only and read-write checks agree on profile, outlet, lease, generation, period and limit boundaries', async () => {
+    const cases = [
+        ['valid lease', () => { }],
+        ['inactive profile', f => { f.records.set('USER_PROFILE/user', { active: false, outlets: ['actual-document'] }); }],
+        ['unassigned outlet', f => { f.records.set('USER_PROFILE/user', { active: true, outlets: [] }); }],
+        ['deleted profile', f => { f.records.delete('USER_PROFILE/user'); }],
+        ['inactive outlet', f => { f.outlet().active = false; }],
+        ['deleted outlet', f => { f.records.delete('OUTLET/actual-document'); }],
+        ['1 ms before lease expiry', f => { f.time('2026-10-19T10:00:29.999Z'); }],
+        ['exactly at lease expiry', f => { f.time('2026-10-19T10:00:30Z'); }],
+        ['outlet midnight rollover', f => { f.time('2026-10-19T18:30:01Z'); }],
+        ['just below the limit', f => { f.usage().usedSeconds = 1799.998; f.time('2026-10-19T10:00:00.001Z'); }],
+        ['exactly at the limit', f => { f.usage().usedSeconds = 1799.999; f.time('2026-10-19T10:00:00.001Z'); }],
+        ['exempt outlet past the limit', f => { f.outlet().eraseOutlet = true; f.usage().usedSeconds = 1800; f.time('2026-10-19T10:00:10Z'); }],
+        ['damaged accounting', f => { f.usage().usedSeconds = -1; }],
+        ['timezone changed', f => { f.outlet().country = { timezone: 'UTC' }; }],
+        ['another employee lease', async (f, s) => {
+                f.records.set('USER_PROFILE/other', { active: true, outlets: ['actual-document'] });
+                await startSession(f, '00000000-0000-4000-8000-000000000009', 'other');
+                return { user: 'other', session: s };
+            }],
+        ['released lease', async (f, s) => { await f.operate(lifecycle(s, 'stop')); }],
+    ];
+    for (const [name, arrange] of cases) {
+        const outcomes = [];
+        for (const readOnly of [false, true]) {
+            const f = fixture();
+            const s = await startSession(f);
+            const custom = await arrange(f, s);
+            const writes = f.writes.length, stored = JSON.stringify(f.usage());
+            outcomes.push(await f.operate(lifecycle(s, 'check'), custom?.user ?? 'user', { readOnly })
+                .then(() => 'allowed', (error) => [error.status, error.code ?? null]));
+            if (readOnly) {
+                assert.equal(f.writes.length, writes, `${name}: no write`);
+                assert.equal(JSON.stringify(f.usage()), stored, `${name}: stored usage unchanged`);
+            }
+        }
+        assert.deepEqual(outcomes[1], outcomes[0], `${name}: same outcome in both modes`);
+        assert.equal(outcomes[0] === 'allowed', ['valid lease', '1 ms before lease expiry', 'just below the limit', 'exempt outlet past the limit'].includes(name), `${name}: expected access decision`);
+    }
+});
+test('reads cannot keep a lease alive or avoid charges: only heartbeats renew, and charged time is identical', async () => {
+    const charged = [];
+    for (const readOnly of [false, true]) {
+        const f = fixture();
+        const s = await startSession(f);
+        for (const at of ['10:00:05', '10:00:15', '10:00:29']) {
+            f.time(`2026-10-19T${at}Z`);
+            await f.operate(lifecycle(s, 'check'), 'user', { readOnly });
+        }
+        f.time('2026-10-19T10:00:31Z');
+        await assert.rejects(f.operate(lifecycle(s, 'check'), 'user', { readOnly }), { code: 'USAGE_SESSION_EXPIRED' });
+        f.time('2026-10-19T10:05:00Z');
+        charged.push((await startSession(f)).usedSeconds);
+    }
+    assert.deepEqual(charged, [30, 30], 'the expired lease is charged in full, never more, in both modes');
+});
+test('concurrent read-only checks never lose or duplicate heartbeat and stop accounting', async () => {
+    const final = [];
+    for (const readOnly of [false, true]) {
+        const f = fixture();
+        const s = await startSession(f);
+        f.time('2026-10-19T10:00:10Z');
+        const check = () => f.operate(lifecycle(s, 'check'), 'user', { readOnly });
+        const [, hb] = await Promise.all([check(), f.operate(lifecycle(s, 'heartbeat')), check(), check()]);
+        f.time('2026-10-19T10:00:25Z');
+        const [stopped] = await Promise.all([f.operate(lifecycle(hb, 'stop')), check().catch(() => 'denied')]);
+        await assert.rejects(check(), { code: 'USAGE_SESSION_REQUIRED' }, 'a stopped lease cannot be used by later reads');
+        final.push([hb.sequence, stopped.usedSeconds, f.usage().usedSeconds, Object.keys(f.usage().sessions).length]);
+    }
+    assert.deepEqual(final[1], final[0]);
+    assert.deepEqual(final[0], [1, 25, 25, 0]);
+});
 test('logout pauses accounting; subsequent entry resumes accumulated usage', async () => {
     const f = fixture();
     const s = await startSession(f);
@@ -552,5 +671,117 @@ test('a concurrent legacy write prevents creating a fresh SESSION allowance on t
     assert.equal(f.outlet().dailyUsage, legacy);
     assert.ok(!f.records.has(usagePath));
     assert.deepEqual(f.writes, []);
+});
+// ---- Outlet subscription expiry: decided ONLY by the existing renewalDate (epoch ms). ----
+// Example renewalDate 1824551918000 = 2027-10-26 11:58:38 UTC = 26 Oct 2027 17:28 Asia/Kolkata.
+const exampleRenewal = 1824551918000;
+const expired = (message) => ({ status: 403, code: 'OUTLET_SUBSCRIPTION_EXPIRED', ...(message ? { message } : {}) });
+test('subscription expiry compares calendar days: the whole renewal day is allowed, the next day is blocked', () => {
+    const renewal = Date.UTC(2026, 10, 26, 6, 30); // 26 Nov 2026, 12:00 Asia/Kolkata
+    const allowed = ['2026-11-25T18:30:00Z', '2026-11-26T06:30:00Z', '2026-11-26T18:29:59Z']; // 26 Nov 00:00, 12:00, 23:59:59 IST
+    for (const now of allowed)
+        assert.doesNotThrow(() => assertSubscriptionActive(renewal, 'Asia/Kolkata', instant(now)), now);
+    for (const now of ['2026-11-26T18:30:00Z', '2026-11-27T18:30:00Z']) { // 27 Nov 00:00 and 28 Nov 00:00 IST
+        assert.throws(() => assertSubscriptionActive(renewal, 'Asia/Kolkata', instant(now)), expired(/valid until 26 Nov 2026/), now);
+    }
+    // Renewal on 27 Nov is still allowed on 26 Nov.
+    assert.doesNotThrow(() => assertSubscriptionActive(Date.UTC(2026, 10, 27, 6, 30), 'Asia/Kolkata', instant('2026-11-26T12:00:00Z')));
+});
+test('subscription expiry ignores missing, null and unusable renewalDate values instead of guessing from other fields', () => {
+    const later = instant('2040-01-01T00:00:00Z');
+    for (const value of [undefined, null, '1824551918000', Number.NaN, Number.POSITIVE_INFINITY, 0, -5, Timestamp.fromMillis(exampleRenewal), {}, 1e20]) {
+        assert.doesNotThrow(() => assertSubscriptionActive(value, 'Asia/Kolkata', later), String(value));
+    }
+});
+test('entry is allowed through the outlet-local renewal day and refused from the next day with a clear 403', async () => {
+    for (const time of ['2027-10-25T18:30:00Z', '2027-10-26T11:58:38Z', '2027-10-26T18:29:59Z']) { // 26 Oct 00:00, 17:28, 23:59:59 IST
+        const f = fixture();
+        f.outlet().renewalDate = exampleRenewal;
+        f.time(time);
+        const s = await startSession(f);
+        assert.ok(s.sessionId, time);
+    }
+    const f = fixture();
+    f.outlet().renewalDate = exampleRenewal;
+    const before = structuredClone(f.outlet());
+    f.time('2027-10-26T18:30:00Z'); // 27 Oct 2027 00:00 IST
+    await assert.rejects(startSession(f), expired(/^Subscription Expired\. Your outlet subscription has expired\. Your subscription was valid until 26 Oct 2027\. Please contact your administrator to renew your subscription before continuing to use this outlet\.$/));
+    await assert.rejects(f.initialize(), expired());
+    assert.deepEqual(f.writes, [], 'A refused entry writes nothing');
+    assert.deepEqual(f.outlet(), before, 'renewalDate and the outlet are untouched');
+});
+test('future and missing renewalDate values keep normal access', async () => {
+    const future = fixture();
+    future.outlet().renewalDate = exampleRenewal;
+    future.time('2027-01-01T00:00:00Z');
+    assert.ok((await startSession(future)).sessionId);
+    for (const value of [undefined, null, 'soon', Number.NaN, Timestamp.fromMillis(exampleRenewal)]) {
+        const f = fixture();
+        f.time('2030-06-01T00:00:00Z');
+        if (value === undefined)
+            delete f.outlet().renewalDate;
+        else
+            f.outlet().renewalDate = value;
+        assert.ok((await startSession(f)).sessionId, String(value));
+    }
+});
+test('an active session is blocked after expiry on checks and renewals, but can still stop and release its lease', async () => {
+    const f = fixture();
+    f.time('2027-11-01T05:00:00Z'); // renewalDate still in 2028
+    const s = await startSession(f);
+    f.outlet().renewalDate = exampleRenewal; // Mock-only: the stored renewal day has now passed.
+    const writes = f.writes.length;
+    await assert.rejects(f.operate(lifecycle(s, 'heartbeat')), expired());
+    await assert.rejects(f.operate(lifecycle(s, 'check')), expired());
+    await assert.rejects(f.operate(lifecycle(s, 'check'), 'user', { readOnly: true }), expired());
+    await assert.rejects(f.operate({ action: 'status' }), expired());
+    assert.equal(f.writes.length, writes, 'Refused renewals and checks write nothing');
+    await f.operate(lifecycle(s, 'stop'));
+    assert.deepEqual(Object.keys(f.usage().sessions), [], 'Stop still releases the lease after expiry');
+});
+test('expiry crossing midnight blocks the running session before any session or day-reset handling', async () => {
+    const f = fixture();
+    f.outlet().renewalDate = exampleRenewal;
+    f.time('2027-10-26T18:29:50Z'); // 26 Oct 23:59:50 IST
+    const s = await startSession(f);
+    f.time('2027-10-26T18:30:05Z'); // 27 Oct 00:00:05 IST
+    await assert.rejects(f.operate(lifecycle(s, 'heartbeat')), expired());
+    await assert.rejects(f.operate(lifecycle(s, 'check')), expired());
+});
+test('the existing inactive-outlet restriction is unchanged and still reported first', async () => {
+    const f = fixture();
+    f.outlet().active = false;
+    f.outlet().renewalDate = exampleRenewal;
+    f.time('2027-12-01T00:00:00Z');
+    await assert.rejects(startSession(f), { status: 403, message: 'This outlet is inactive.' });
+});
+test('the renewal calendar day follows the outlet timezone (America/New_York)', async () => {
+    // 1824551918000 is 26 Oct 2027 07:58 in New York (EDT, UTC-4).
+    const allowed = fixture();
+    allowed.outlet().country = { timezone: 'America/New_York', currency: 'USD' };
+    allowed.outlet().renewalDate = exampleRenewal;
+    allowed.time('2027-10-27T03:59:59Z'); // 26 Oct 23:59:59 New York (already 27 Oct in India)
+    assert.ok((await startSession(allowed)).sessionId);
+    const blocked = fixture();
+    blocked.outlet().country = { timezone: 'America/New_York', currency: 'USD' };
+    blocked.outlet().renewalDate = exampleRenewal;
+    blocked.time('2027-10-27T04:00:00Z'); // 27 Oct 00:00 New York
+    await assert.rejects(startSession(blocked), expired(/valid until 26 Oct 2027/));
+});
+test('the existing guard returns 403 OUTLET_SUBSCRIPTION_EXPIRED unchanged for a protected request', async () => {
+    const f = fixture();
+    f.time('2027-11-01T05:00:00Z');
+    const session = await startSession(f);
+    f.outlet().renewalDate = exampleRenewal;
+    const guard = createWebUsageGuard({ db: () => f.db, assigned, readToken: () => ({ profileDocId: 'user' }),
+        operate: (db, outletId, profileId, assignments, raw, _clock, options) => operateOutletDailyUsage(db, outletId, profileId, assignments, raw, () => instant('2027-11-01T05:00:05Z'), options) });
+    let admitted = false;
+    const req = { path: '/products', method: 'GET', params: { outletId: 'actual-document' }, header: (name) => name === 'x-web-usage-session' ? session.sessionId : name === 'x-web-usage-generation' ? session.generation : undefined };
+    const res = { statusCode: 200, setHeader() { }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; } };
+    await guard(req, res, () => { admitted = true; });
+    assert.equal(admitted, false);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.code, 'OUTLET_SUBSCRIPTION_EXPIRED');
+    assert.match(res.body.message, /valid until 26 Oct 2027/);
 });
 //# sourceMappingURL=dailyUsage.test.js.map

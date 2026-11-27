@@ -20,7 +20,10 @@
   border-radius: 9px;
   background: #fff;
 }
+.local-image-preview { position: relative; }
 .local-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.local-image-busy-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.65); color: #3567f0; }
+.local-image-help.local-image-busy { display: inline-flex; align-items: center; gap: 7px; color: #3567f0; font-weight: 600; }
 .local-image-placeholder { display: flex; flex-direction: column; align-items: center; gap: 5px; color: #94a3b8; font-size: 11px; }
 .local-image-picker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .local-image-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }

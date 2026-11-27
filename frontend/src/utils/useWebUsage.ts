@@ -13,6 +13,8 @@ export function useWebUsage(token: string | undefined, outletId: string | undefi
   const [state, setState] = useState({ ready: false, key: '', message: '', blocked: false, suspended: false, silentResume: false, dailyLimitApplies: null as boolean | null, denied: null as 'account' | 'outlet' | null });
   const [attempt, setAttempt] = useState(0);
   const [authorizedKey, setAuthorizedKey] = useState('');
+  // Outlet whose subscription the server reported as expired (OUTLET_SUBSCRIPTION_EXPIRED).
+  const [expiredKey, setExpiredKey] = useState('');
   const client = useRef<WebUsageClient | null>(null);
   const key = `${token}:${outletId}`;
   const recover = useRef<((error: UsageRequestError) => void) | null>(null);
@@ -45,12 +47,16 @@ export function useWebUsage(token: string | undefined, outletId: string | undefi
       paused = true;
       policy = failurePolicy(error, policy);
       if (policy !== null) rememberPolicy(policy);
-      const denied = error instanceof UsageRequestError && error.status === 401 ? 'account'
+      // An expired subscription keeps the server's message on the existing access notice
+      // (which offers Change Outlet and Sign out) instead of the silent outlet redirect.
+      const expired = error instanceof UsageRequestError && error.code === 'OUTLET_SUBSCRIPTION_EXPIRED';
+      const denied = expired ? null : error instanceof UsageRequestError && error.status === 401 ? 'account'
         : policy !== true && error instanceof UsageRequestError && [403, 404].includes(error.status) && error.code !== 'USAGE_LIMIT_REACHED' ? 'outlet' : null;
-      if (exhausted(error) || policy === false || denied) void instance.stop().catch(() => undefined);
+      if (exhausted(error) || policy === false || denied || expired) void instance.stop().catch(() => undefined);
+      if (expired) setExpiredKey(key);
       setState({ ready: false, suspended: false, silentResume: false, key, message: failureMessage(error),
         blocked: exhausted(error), dailyLimitApplies: policy, denied });
-      if (!denied) scheduleRecovery();
+      if (!denied && !expired) scheduleRecovery();
     };
     recover.current = fail;
     const start = async () => {
@@ -64,7 +70,7 @@ export function useWebUsage(token: string | undefined, outletId: string | undefi
         if (!cancelled) {
           paused = false; recoveryDelay = 1000; window.clearTimeout(recoveryTimer);
           rememberPolicy(admission.dailyLimitApplies);
-          setAuthorizedKey(key);
+          setAuthorizedKey(key); setExpiredKey('');
           setState({ ready: true, key, message: '', blocked: false, suspended: false, silentResume: false,
             dailyLimitApplies: policy, denied: null });
         }
@@ -134,7 +140,7 @@ export function useWebUsage(token: string | undefined, outletId: string | undefi
   };
   const release = useCallback(() => {
     // Leaving an outlet requires fresh admission even when it is selected again.
-    setAuthorizedKey(''); verifiedPolicy.current = null; clearMasterSnapshots();
+    setAuthorizedKey(''); setExpiredKey(''); verifiedPolicy.current = null; clearMasterSnapshots();
     setState({ ready: false, key: '', message: '', blocked: false, suspended: false, silentResume: false, dailyLimitApplies: null, denied: null });
     return client.current?.stop() ?? Promise.resolve();
   }, []);
@@ -147,5 +153,6 @@ export function useWebUsage(token: string | undefined, outletId: string | undefi
     blocked: state.key === key && state.blocked && state.dailyLimitApplies !== false,
     dailyLimitApplies: state.key === key ? state.dailyLimitApplies : null,
     silentResume: state.key === key && state.silentResume && state.dailyLimitApplies === false,
-    suspended: state.key === key && state.suspended, release, retry };
+    suspended: state.key === key && state.suspended,
+    expired: expiredKey === key, release, retry };
 }

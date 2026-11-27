@@ -27,17 +27,19 @@ export async function deleteOutletRecord(db, outletId, collection, documentId, p
         return { id: documentId, deleted: snapshot.exists };
     });
 }
-export const DELETE_ALL_CONFIRMATIONS = { PRODUCT: 'DELETE_ALL_PRODUCTS', CATEGORY: 'DELETE_ALL_CATEGORIES' };
+export const DELETE_ALL_CONFIRMATIONS = { PRODUCT: 'DELETE_ALL_PRODUCTS', CATEGORY: 'DELETE_ALL_CATEGORIES',
+    EMPLOYEE: 'DELETE_ALL_EMPLOYEES', CUSTOMER: 'DELETE_ALL_CUSTOMERS', PREMISES: 'DELETE_ALL_PREMISES' };
 const BATCH_SIZE = 400;
 // Deletes outlet masters after explicit confirmation. Product delete-all also
-// removes that outlet's categories; category delete-all keeps products untouched.
+// removes that outlet's categories; category, employee, customer and premises
+// delete-all remove only their own masters (bills and other records stay untouched).
 // Batches commit independently, so a retry after a partial failure deletes whatever remains.
 export async function deleteAllOutletRecords(db, outletId, collection, profileId, assignedOutlets, body) {
     if (!profileId)
         throw new OutletDeletionError(401, 'Your session has expired. Please sign in again.');
     if (!outletId || outletId.includes('/') || outletId === '.' || outletId === '..')
         throw new OutletDeletionError(400, 'A valid outlet is required.');
-    if (collection !== 'CATEGORY' && collection !== 'PRODUCT')
+    if (!Object.hasOwn(DELETE_ALL_CONFIRMATIONS, collection))
         throw new OutletDeletionError(400, 'Invalid collection.');
     const confirmation = body && typeof body === 'object' ? body.confirm : undefined;
     if (confirmation !== DELETE_ALL_CONFIRMATIONS[collection])

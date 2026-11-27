@@ -84,11 +84,8 @@ export function ShiftDetailsDialog({ shift, outletName, onClose }: {
       <div className="shift-details-scroll" tabIndex={0} role="region" aria-label="Shift details">
         <div className="bill-detail-meta shift-details-meta">
           {[
-            ['Status', status], ['Day ID', text(shift.dayId)], ['Shift ID', text(shift.id)],
-            ['Device', text(shift.deviceId)], ['Created by', text(shift.creatorName)], ['Creator ID', text(shift.userId)],
-            ['Start time', dateTime(shift.startTime)], ['End time', end],
-            ['Bill range', `${text(shift.startBillNo)} – ${text(shift.lastBillNo)}`],
-            ['Last bill time', dateTime(shift.lastBillTime)], ['Bill count', shift.billCount],
+            ['Created by', text(shift.creatorName)],
+            ['Bill range', `${text(shift.startBillNo)} – ${text(shift.lastBillNo)}`], ['Bill count', shift.billCount],
             ['Deleted bills', `${shift.billDeletesNumber} · ${money(shift.billDeletesAmount)}`],
           ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}
         </div>

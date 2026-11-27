@@ -150,8 +150,14 @@ void (async () => {
   const previewBytes = new Uint8Array(await (await localFetch(document.querySelector<HTMLImageElement>('img[alt="Selected image preview"]')!.src)).arrayBuffer());
   const uploadBytes = new Uint8Array(await lastUpload!.arrayBuffer());
   assert(previewBytes.length === uploadBytes.length && previewBytes.every((value, index) => value === uploadBytes[index]), 'Processed preview bytes exactly match the uploaded File');
-  failUpload = false; button('Update').click(); await confirmMutation();
+  assert(!document.querySelector('.local-image-busy, .local-image-busy-overlay'), 'Image loader is cleared after a failed upload');
+  // While the image upload is in progress the image section shows a loader and status text.
+  failUpload = false; holdUpload = true; button('Update').click(); await confirmMutation();
+  await waitFor(() => releaseUpload && document.querySelector('.local-image-busy[role="status"]')?.textContent === 'Updating image…'
+    && document.querySelector('.local-image-preview .local-image-busy-overlay .product-image-spinner'), 'image updating loader');
+  holdUpload = false; releaseUpload!(); releaseUpload = undefined;
   await waitFor(() => !document.getElementById('product-name'), 'successful replacement');
+  assert(!document.querySelector('.local-image-busy, .local-image-busy-overlay'), 'Image loader is removed when the upload finishes');
   await dismissSuccess();
   await waitFor(() => decoded('tbody img'), 'uploaded image decodes in product thumbnail');
   const downloadedBytes = new Uint8Array(await (await localFetch(document.querySelector<HTMLImageElement>('tbody img')!.src)).arrayBuffer());

@@ -59,5 +59,9 @@ export declare function assignCategoryServicePoint(db: Firestore, outletId: stri
     assignedCount: number;
     updatedCount: number;
 }>;
+export declare function deleteAllOutletServicePoints(db: Firestore, outletId: string, profileId: string | null, assigned: Assignments, body: unknown): Promise<{
+    deleted: number;
+    unassignedProducts: number;
+}>;
 export {};
 //# sourceMappingURL=servicePoints.d.ts.map

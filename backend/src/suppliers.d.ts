@@ -21,4 +21,8 @@ export declare function createOutletSupplier(run: PremisesTransactionRunner, out
     };
     alreadySaved: boolean;
 }>;
+export declare function updateOutletSupplier(run: PremisesTransactionRunner, outletId: string, documentId: string, profileId: string | null, assigned: (profile: Record<string, unknown>) => string[], raw: unknown): Promise<{
+    documentId: string;
+    fields: Record<string, unknown>;
+}>;
 //# sourceMappingURL=suppliers.d.ts.map

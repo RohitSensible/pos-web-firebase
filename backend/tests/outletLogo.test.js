@@ -23,7 +23,8 @@ function fixture() {
     const reference = (path) => ({ path, doc: (id) => reference(`${path}/${id}`), collection: (name) => reference(`${path}/${name}`) });
     const db = { collection: (name) => reference(name), runTransaction: async (work, options) => {
             assert.deepEqual(options, { readOnly: true });
-            return work({ get: async (ref) => { reads.push(ref.path); return { data: () => records.get(ref.path) }; },
+            const get = async (ref) => { reads.push(ref.path); return { data: () => records.get(ref.path) }; };
+            return work({ get, getAll: (...refs) => Promise.all(refs.map(get)),
                 set: mutation, update: mutation, create: mutation, delete: mutation });
         }, set: mutation, batch: mutation };
     let storageError = false, invalidImage = false, nextGeneration = 3;

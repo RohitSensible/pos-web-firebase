@@ -23,7 +23,8 @@ function fixture(sourceExempt, targetExempt) {
     const ref = (path) => ({ path, collection: (name) => ref(`${path}/${name}`), doc: (id) => ref(`${path}/${id}`) });
     const db = { collection: (name) => ref(name), runTransaction: async (work) => {
             const writes = [];
-            const result = await work({ get: async (reference) => { assert.equal(writes.length, 0); return { data: () => records.get(reference.path) }; },
+            const get = async (reference) => { assert.equal(writes.length, 0); return { data: () => records.get(reference.path) }; };
+            const result = await work({ get, getAll: (...references) => Promise.all(references.map(get)),
                 set: (reference, value) => writes.push([reference.path, value]) });
             for (const [path, value] of writes)
                 records.set(path, { ...value, updatedAt: now });

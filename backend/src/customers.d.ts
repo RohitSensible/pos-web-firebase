@@ -15,6 +15,7 @@ export declare function customerDetails(documentId: string, fields: Record<strin
     anniversaryDate: string;
     allowedCredit: boolean;
 };
+export declare function authorizedCustomers(db: Firestore, outletId: string, profileId: string | null, assigned: Assignments): Promise<FirebaseFirestore.CollectionReference<FirebaseFirestore.DocumentData, FirebaseFirestore.DocumentData>>;
 export declare function listOutletCustomers(db: Firestore, outletId: string, profileId: string | null, assigned: Assignments): Promise<{
     customers: {
         documentId: string;

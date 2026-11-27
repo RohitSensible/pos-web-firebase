@@ -6,4 +6,13 @@ export declare function planImportPremises(outletId: string, profileId: string, 
     id: string;
     fields: Record<string, unknown>;
 }[];
+export declare function withStoredPremisesNames(names: string[], existing: {
+    fields: Record<string, unknown>;
+}[], documents: ImportDocument[]): ImportDocument[] | {
+    fields: {
+        priceTable: string;
+    };
+    rowNumber: number;
+    sourceIdentity?: string;
+}[];
 //# sourceMappingURL=productImportPremises.d.ts.map
