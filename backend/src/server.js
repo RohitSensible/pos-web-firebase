@@ -8,7 +8,7 @@ import { productExportRouter } from './productExportRoutes.js';
 import { createWebUsageGuard } from "./webUsageMiddleware.js";
 import { initializeOutletDailyUsage, operateOutletDailyUsage, DailyUsageError } from "./dailyUsage.js";
 import { createDealerCache, dealerForCode } from "./dealers.js";
-import { grantOutletAccess, isOutletAccessAdmin, lookupOutletAccess } from "./outletAccessAdmin.js";
+import { grantOutletAccess, isOutletAccessAdmin, lookupOutletAccess, removeOutletAccess } from "./outletAccessAdmin.js";
 import { readOutletMulticounter } from "./multicounter.js";
 import { verifyProductImagePin, requireProductImageAuthorization } from "./productImageAuthorization.js";
 import { verifyTransferPreviewPin } from "./transferPreviewPin.js";
@@ -17,6 +17,7 @@ import { listOutletDevices } from "./devices.js";
 import { authorizedCustomers, customerDetails, listOutletCustomers, createOutletCustomer, updateOutletCustomer } from "./customers.js";
 import { deleteOutletMaster } from './outletMasterDeletion.js';
 import { listOutletEmployees, createOutletEmployee, updateOutletEmployee } from "./employees.js";
+import { sameLoginEmail } from "./loginEmailMatch.js";
 import { readUserAccount, updateUserAccount, UserAccountError } from "./userAccount.js";
 import { updateOutletProduct } from "./productUpdate.js";
 import { updateProductPrices } from "./productPriceUpdate.js";
@@ -206,13 +207,14 @@ app.post("/api/auth/login", async (req, res) => {
     }
     try {
         const db = getFirestoreDb();
-        // Only a profile whose stored email field equals the entered email can sign in.
-        // A profile without a stored email is never matched, so it can never sign in.
-        const snapshot = await db
-            .collection("USER_PROFILE")
-            .where("email", "==", email.toLowerCase())
-            .get();
-        const matches = snapshot.docs.filter(candidate => String(candidate.data().quickPin ?? "") === quickPin);
+        // Firestore equality is case-sensitive; compare existing email values in memory so
+        // login works regardless of stored casing without adding or migrating a database field.
+        const snapshot = await db.collection("USER_PROFILE").get();
+        const matches = snapshot.docs.filter(candidate => {
+            const profile = candidate.data();
+            return sameLoginEmail(profile.email, email)
+                && String(profile.quickPin ?? "") === quickPin;
+        });
         if (matches.length === 0) {
             res.status(401).json({
                 success: false,
@@ -271,8 +273,8 @@ app.post("/api/auth/login", async (req, res) => {
     }
 });
 // Internal-team outlet access (admin accounts of the internal email only; re-checked on the
-// server for every request). lookup only reads; grant adds one outlet to one account's list.
-for (const [action, run] of [['lookup', lookupOutletAccess], ['grant', grantOutletAccess]]) {
+// server for every request). lookup only reads; grant/remove update existing account outlet assignments.
+for (const [action, run] of [['lookup', lookupOutletAccess], ['grant', grantOutletAccess], ['remove', removeOutletAccess]]) {
     app.post(`/api/auth/outlet-access/${action}`, async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         const token = readAccessToken(req);
@@ -430,6 +432,7 @@ app.get("/api/auth/outlets", async (req, res) => {
                 dealerCode: stringValue(outlet.dealerCode),
                 dealer: dealerForCode(dealers, outlet.dealerCode),
                 fssaiNo: stringValue(outlet.fssaiNo),
+                gstNo: stringValue(outlet.gstNo),
                 businessId: stringValue(outlet.businessId),
                 restaurantId: stringValue(outlet.restaurant_id),
                 active: outlet.active === true,

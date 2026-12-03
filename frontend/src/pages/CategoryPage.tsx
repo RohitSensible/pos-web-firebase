@@ -341,12 +341,14 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ outlet, token, onSes
           </span>
           <input
             type="search"
-            className="search-input"
+            className={`search-input${searchQuery ? ' with-clear' : ''}`}
             aria-label="Search categories"
             placeholder="Search category name, code, regional name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
+          {searchQuery && <button type="button" className="category-search-clear" aria-label="Clear category search"
+            onClick={() => setSearchQuery('')}><X size={15} aria-hidden="true" /></button>}
         </div>
 
         <div className="category-stat-card category-total-summary">
@@ -467,6 +469,7 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ outlet, token, onSes
                         ? 'Try adjusting your search query.'
                         : 'This outlet has no categories in Firebase yet.'}
                     </p>
+                    {searchQuery && <button type="button" className="btn-secondary" onClick={() => setSearchQuery('')}>Clear search</button>}
                   </div>
                 </td>
               </tr>

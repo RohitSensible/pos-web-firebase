@@ -8,7 +8,7 @@ import { ReportDateInput } from './ReportDateInput.tsx';
 import { reportDateError } from './reportDates.ts';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown, Download, FileText, Filter, Layers, Package, Printer,
+  BarChart3, ChevronDown, Download, FileText, Filter, Layers, Package, Printer,
   ReceiptText, RefreshCw, Search, X,
 } from 'lucide-react';
 import type { OutletSummary } from './OutletSelectionPage.tsx';
@@ -159,7 +159,7 @@ export const CategoryWiseReportPage = ({ outlet, token, onSessionExpired, report
       <div className="bill-report-heading">
         <div><strong className="report-print-shop-name">{outlet.name}</strong><span>REPORTS</span><PageHeading>Category Wise Report</PageHeading><p>Review sales by category.</p></div>
         <div className="bill-report-actions">
-          <button type="button" onClick={exportExcel} disabled={!canOutput || exporting}><Download /> Export Excel</button>
+          <button type="button" onClick={exportExcel} disabled={!canOutput || exporting} aria-label="Export report to Excel"><Download /><span className="category-export-desktop-label">Export Excel</span><span className="category-export-mobile-label">Export Report</span></button>
           <button type="button" disabled={!canOutput} onClick={() => { if (canOutput) window.print(); }}><Printer /> Print / PDF</button>
         </div>
       </div>
@@ -171,14 +171,20 @@ export const CategoryWiseReportPage = ({ outlet, token, onSessionExpired, report
         <div className="bill-filter-buttons"><button type="button" className="apply" onClick={applyFilters}><Filter /> Apply</button><button type="button" onClick={resetFilters}><X /> Reset</button><button type="button" disabled={loading} onClick={() => setReloadKey(value => value + 1)}><RefreshCw /> Refresh</button></div>
       </div>
 
-      {exportError && <div role="alert">Export failed: {exportError} Use Export Excel to try again.</div>}
-      {validationError && <div role="alert">{validationError} Correct the dates or use Reset.</div>}
+      {exportError && <div className="category-report-notice" role="alert">Export failed: {exportError} Use Export Excel to try again.</div>}
+      {validationError && <div className="category-report-notice" role="alert">{validationError} Correct the dates or use Reset.</div>}
 
       <div className="bill-summary-grid">
         <article><span><Layers /></span><div><small>Categories</small><strong>{report?.summary.totalCategories ?? 0}</strong></div></article>
         <article><span><ReceiptText /></span><div><small>Bills</small><strong>{report?.summary.totalBills ?? 0}</strong></div></article>
         <article><span><Package /></span><div><small>Quantity Sold</small><strong>{quantity(report?.summary.totalQuantity)}</strong></div></article>
         <article><span><FileText /></span><div><small>Total Amount</small><strong>{money(report?.summary.totalAmount)}</strong></div></article>
+      </div>
+
+      <div className="category-mobile-report-heading">
+        <Filter aria-hidden="true" />
+        <PageHeading as="h2">Category Wise Report</PageHeading>
+        <span className="category-count-pill">{displayedCategories.length} Categories <ChevronDown aria-hidden="true" /></span>
       </div>
 
       <div className="bill-table-card">
@@ -188,7 +194,7 @@ export const CategoryWiseReportPage = ({ outlet, token, onSessionExpired, report
         {!loading && !error && report && report.categories.length > 0 && (
           <div className="bill-table-scroll">
             <table className="mobile-report-table">
-              <thead><tr><th>Category / Product</th><th>Bills</th><th>Products</th><th>Quantity</th><th>Share</th><th className="amount">Amount</th></tr></thead>
+              <thead><tr><th>Category / Product</th><th>Bills</th><th>Products</th><th>Quantity</th><th className="amount">Amount</th></tr></thead>
               {displayedCategories.map(category => (
                 <tbody key={category.categoryId}>
                   <tr className="category-summary-row" onClick={() => toggleCategory(category.categoryId)}>
@@ -196,24 +202,29 @@ export const CategoryWiseReportPage = ({ outlet, token, onSessionExpired, report
                     <td data-label="Bills">{category.billCount}</td>
                     <td data-label="Products">{category.productCount}</td>
                     <td data-label="Quantity">{quantity(category.quantity)}</td>
-                    <td data-label="Share"><div className="category-share"><span><i style={{ width: `${Math.min(100, category.share)}%` }} /></span><small>{category.share.toFixed(1)}%</small></div></td>
                     <td data-label="Amount" className="amount"><strong>{money(category.amount)}</strong></td>
                   </tr>
                   {category.products.map(product => (
                     <tr key={product.productId} className={`category-product-row${expandedCategories.has(category.categoryId) ? '' : ' category-product-collapsed'}`}>
                       <td data-label="Product" data-mobile-primary="true" colSpan={3}><span className="category-product-name">{product.name}</span></td>
                       <td data-label="Quantity">{quantity(product.quantity)}</td>
-                      <td data-label="Share" />
                       <td data-label="Amount" className="amount">{money(product.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
               ))}
-              <tfoot><tr><td data-mobile-primary="true"><strong>Total</strong></td><td data-label="Bills">{report.summary.totalBills}</td><td data-label="Products" /><td data-label="Quantity">{quantity(report.summary.totalQuantity)}</td><td data-label="Share">100%</td><td data-label="Amount" className="amount"><strong>{money(report.summary.totalAmount)}</strong></td></tr></tfoot>
+              <tfoot><tr><td data-mobile-primary="true"><strong>Total</strong></td><td data-label="Bills">{report.summary.totalBills}</td><td data-label="Products" /><td data-label="Quantity">{quantity(report.summary.totalQuantity)}</td><td data-label="Amount" className="amount"><strong>{money(report.summary.totalAmount)}</strong></td></tr></tfoot>
             </table>
           </div>
         )}
       </div>
+
+      {!loading && !error && report && report.categories.length > 0 && (
+        <div className="category-mobile-report-summary">
+          <BarChart3 aria-hidden="true" />
+          <strong>Report Summary</strong>
+        </div>
+      )}
 
     </section>
   );

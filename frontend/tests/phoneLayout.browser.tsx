@@ -235,10 +235,12 @@ void (async () => {
     }
   } else assert(getComputedStyle(document.querySelector('.goods-products-table table')!).display === 'table', 'Desktop goods receipt keeps its existing table');
   await navigate('Inventory', 'Stock Transfer', '.stock-transfer-page');
-  await navigate('Reports', 'Stock Transfer Report', '.stock-transfer-report-page');
-  for (const control of document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.bill-report-filters input, .bill-report-filters select')) {
-    const rect = control.getBoundingClientRect(); assert(rect.right <= document.documentElement.clientWidth + 1, 'Report controls fit the phone');
-  }
+  const menu = document.querySelector<HTMLButtonElement>('.mobile-menu')!;
+  if (getComputedStyle(menu).display !== 'none' && !document.querySelector('.dashboard-sidebar.open')) { menu.click(); await pause(); }
+  const reports = [...document.querySelectorAll<HTMLElement>('.nav-group')].find(group => group.querySelector('.nav-group-title')?.textContent?.trim() === 'Reports')!;
+  if (!reports.querySelector('.nav-group-items')) { reports.querySelector<HTMLButtonElement>('.nav-group-title')!.click(); await pause(); }
+  assert(![...reports.querySelectorAll<HTMLButtonElement>('.nav-group-items button')].some(button => button.textContent?.trim() === 'Stock Transfer Report'),
+    'Stock Transfer Report is hidden from the Reports sidebar while in progress');
   if (location.hash.includes('preview')) { await navigate('Masters', 'Products', '.products-table-card'); window.scrollTo(0, 0); }
   else root.unmount();
   document.getElementById('test-results')!.style.display = 'none';

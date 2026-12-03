@@ -1,21 +1,58 @@
 /* Builds on BillWiseReportPage.css; only category-specific additions live here. */
-.category-share { display: flex; align-items: center; gap: 8px; min-width: 120px; }
-.category-share > span { flex: 1; height: 6px; overflow: hidden; border-radius: 999px; background: #eef2f5; }
-.category-share i { display: block; height: 100%; border-radius: 999px; background: #ed3036; }
-.category-share small { min-width: 38px; color: #65798b; font-size: 9px; font-weight: 800; text-align: right; }
+.category-mobile-report-heading,
+.category-mobile-report-summary,
+.category-export-mobile-label { display: none; }
 .category-report-page tfoot td { border-top: 2px solid #e2e7eb; color: #173b53; background: #f6f8fa; font-weight: 800; }
 .category-report-page tfoot td:first-child { display: table-cell; }
-.category-report-page .category-summary-row { background: #f6f8fa; }
-.category-expand-button { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
-.category-expand-button svg { width: 14px; height: 14px; flex-shrink: 0; transform: rotate(-90deg); }
+.category-report-page .category-summary-row { background: color-mix(in srgb, #ed3036 3%, #fff); }
+.category-report-page .category-summary-row:hover { background: color-mix(in srgb, #ed3036 6%, #fff); }
+.category-report-page .category-summary-row:has(.category-expand-button[aria-expanded=true]) { background: color-mix(in srgb, #ed3036 5%, #fff); }
+@media screen and (min-width: 821px) {
+  .retail-dashboard-shell .category-report-page:not(.product-report-page) .category-summary-row {
+    background: color-mix(in srgb, var(--red, #ed3036) 8%, var(--card, #fff));
+  }
+  .retail-dashboard-shell .category-report-page:not(.product-report-page) .category-summary-row:hover {
+    background: color-mix(in srgb, var(--red, #ed3036) 10%, var(--card, #fff));
+  }
+  .retail-dashboard-shell .category-report-page:not(.product-report-page) .category-summary-row:has(.category-expand-button[aria-expanded="true"]) {
+    background: color-mix(in srgb, var(--red, #ed3036) 11%, var(--card, #fff));
+  }
+}
+.category-expand-button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.category-report-page .category-expand-button strong { color: var(--ink, #173b53); font-size: 15px; }
+.category-expand-button svg { width: 14px; height: 14px; flex-shrink: 0; transform: rotate(-90deg); transition: transform .15s ease; }
 .category-expand-button[aria-expanded="true"] svg { transform: rotate(0); }
+.category-expand-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media screen {
   .category-report-page .category-product-collapsed { display: none; }
 }
 .category-report-page .category-product-row { cursor: default; }
-.category-report-page .category-product-row:hover { background: #fff; }
+.category-report-page .category-product-row { background: var(--card, #fff); }
+.category-report-page .category-product-row:hover { background: color-mix(in srgb, var(--workspace, #f6f8fa) 55%, var(--card, #fff)); }
 .category-report-page .category-product-row td:first-child { display: table-cell; white-space: normal; }
-.category-product-name { display: block; padding-left: 18px; border-left: 2px solid #dce3e9; }
+.category-report-page .category-summary-row td:first-child > small { padding-left: 20px; line-height: 1.35; }
+.category-report-page .category-product-name { display: block; margin-left: 18px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--line, #dce3e9) 80%, var(--red, #ed3036)); font-weight: 700; line-height: 1.4; }
+.category-report-page .category-product-row .amount { color: var(--muted, #65798b); font-variant-numeric: tabular-nums; }
+.category-report-page .category-summary-row .amount strong,
+.category-report-page tfoot .amount strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.category-report-page .bill-summary-grid { gap: 12px; margin-top: 14px; }
+.category-report-page .bill-summary-grid article { min-height: 72px; gap: 10px; padding: 12px; }
+.category-report-page .bill-summary-grid article > span { width: 34px; height: 34px; }
+.category-report-page .bill-summary-grid article div { gap: 4px; }
+.category-report-page .bill-summary-grid small { font-size: 10px; }
+.category-report-page .bill-summary-grid strong { font-size: 18px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+
+/* Category Wise only: Product Wise reuses this class but has a different column set. */
+@media screen and (min-width: 821px) {
+  .category-report-page:not(.product-report-page) .bill-table-card table { table-layout: fixed; }
+  .category-report-page:not(.product-report-page) .bill-table-card th:nth-child(1) { width: 38%; }
+  .category-report-page:not(.product-report-page) .bill-table-card th:nth-child(2) { width: 10%; }
+  .category-report-page:not(.product-report-page) .bill-table-card th:nth-child(3) { width: 12%; }
+  .category-report-page:not(.product-report-page) .bill-table-card th:nth-child(4) { width: 16%; }
+  .category-report-page:not(.product-report-page) .bill-table-card th:nth-child(5) { width: 24%; }
+  .category-report-page:not(.product-report-page) .bill-table-card :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { text-align: right; }
+}
 
 @media print {
   .category-expand-button svg { display: none; }
@@ -30,4 +67,313 @@
 }
 @media (max-width: 680px) {
   .category-report-page .category-product-search-filters { grid-template-columns: 1fr; }
+  .category-report-page .bill-summary-grid { gap: 10px; margin-top: 12px; }
+  .category-report-page .bill-summary-grid article { min-height: 68px; padding: 10px; }
+  .category-report-page .category-product-name { margin-left: 12px; padding-left: 8px; }
+  .category-report-page .category-summary-row td:first-child > small { padding-left: 20px; }
+}
+
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  .retail-dashboard-shell:has(.category-report-page:not(.product-report-page)) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .retail-dashboard-shell:has(.category-report-page:not(.product-report-page)) > .dashboard-sidebar { position: fixed; }
+  .retail-dashboard-shell:has(.category-report-page:not(.product-report-page)) > .dashboard-stage {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .category-report-page:not(.product-report-page) {
+    box-sizing: border-box;
+    display: flex;
+    flex-flow: row wrap;
+    align-items: stretch;
+    gap: 12px 0;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .category-report-page:not(.product-report-page) > .bill-report-heading { display: contents; }
+  .category-report-page:not(.product-report-page) > .bill-report-heading > div:first-child { display: none; }
+  .category-report-page:not(.product-report-page) > .bill-report-filters {
+    order: 0;
+    flex: 0 0 100%;
+    width: 100%;
+    margin-top: 0;
+  }
+  .category-report-page:not(.product-report-page) > .category-report-notice { order: 1; flex: 0 0 100%; }
+  .category-report-page:not(.product-report-page) > .bill-summary-grid {
+    order: 2;
+    flex: 0 0 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 0;
+  }
+  .category-report-page:not(.product-report-page) > .bill-summary-grid > article:nth-child(-n+2) { display: none; }
+  .category-report-page:not(.product-report-page) > .category-mobile-report-heading {
+    order: 3;
+    display: flex;
+    flex: 0 0 100%;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid color-mix(in srgb, var(--red, #ed3036) 22%, var(--line, #e2e8f0));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--red, #ed3036) 8%, var(--card, #fff));
+  }
+  .category-report-page:not(.product-report-page) .category-mobile-report-heading > svg {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--red, #ed3036);
+  }
+  .category-report-page:not(.product-report-page) .category-mobile-report-heading h2 {
+    flex: 1 1 140px;
+    min-width: 0;
+    margin: 0;
+    color: var(--ink, #173b53);
+    font-size: clamp(14px, 4vw, 18px);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .category-report-page:not(.product-report-page) .category-count-pill {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border: 1px solid color-mix(in srgb, var(--red, #ed3036) 30%, var(--line, #e2e8f0));
+    border-radius: 999px;
+    background: var(--card, #fff);
+    color: var(--ink, #173b53);
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .category-report-page:not(.product-report-page) .category-count-pill svg { width: 14px; height: 14px; color: var(--red, #ed3036); }
+  .category-report-page:not(.product-report-page) > .bill-table-card {
+    order: 4;
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    margin-top: 0;
+  }
+  .category-report-page:not(.product-report-page) > .category-mobile-report-summary {
+    order: 5;
+    display: flex;
+    flex: 0 0 48%;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 10px;
+    border: 1px solid var(--line, #e2e8f0);
+    border-right: 0;
+    border-radius: 12px 0 0 12px;
+    background: var(--card, #fff);
+    color: var(--ink, #173b53);
+  }
+  .category-report-page:not(.product-report-page) .category-mobile-report-summary svg {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--red, #ed3036);
+  }
+  .category-report-page:not(.product-report-page) .category-mobile-report-summary strong {
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .category-report-page:not(.product-report-page) > .bill-report-heading > .bill-report-actions {
+    order: 6;
+    flex: 1 1 52%;
+    align-content: center;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 58px;
+    width: auto;
+    padding: 7px;
+    border: 1px solid var(--line, #e2e8f0);
+    border-left: 0;
+    border-radius: 0 12px 12px 0;
+    background: var(--card, #fff);
+  }
+  .category-report-page:not(.product-report-page) .bill-report-actions button {
+    flex: 1 1 76px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 7px 6px;
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .category-report-page:not(.product-report-page) .bill-report-actions button svg { flex: 0 0 14px; width: 14px; height: 14px; }
+  .category-report-page:not(.product-report-page) .category-export-desktop-label { display: none; }
+  .category-report-page:not(.product-report-page) .category-export-mobile-label { display: inline; }
+
+  .category-report-page:not(.product-report-page) .mobile-report-table > tbody:has(> .category-summary-row .category-expand-button[aria-expanded="true"]) {
+    box-sizing: border-box;
+    gap: 0;
+    padding: 8px;
+    border: 1px solid color-mix(in srgb, var(--red, #ed3036) 42%, var(--line, #e2e8f0));
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--red, #ed3036) 5%, var(--card, #fff));
+  }
+  .category-report-page:not(.product-report-page) .category-summary-row {
+    grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+  }
+  .category-report-page:not(.product-report-page) .category-summary-row > td[data-mobile-primary] {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td[data-mobile-primary]::before {
+    content: "Category";
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(3) { display: none; }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(4) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(5) {
+    grid-column: 4;
+    grid-row: 1;
+    align-items: flex-end;
+    text-align: right;
+  }
+  .category-report-page:not(.product-report-page) .category-summary-row:not(:has(.category-expand-button[aria-expanded="true"])) {
+    border-color: var(--line, #e2e8f0);
+    background: var(--card, #fff);
+  }
+  .category-report-page:not(.product-report-page) .category-summary-row:has(.category-expand-button[aria-expanded="true"]) {
+    margin-bottom: 8px;
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 10px;
+    background: var(--card, #fff);
+    box-shadow: none;
+  }
+  .category-report-page:not(.product-report-page) .category-expand-button,
+  .category-report-page:not(.product-report-page) .category-expand-button svg {
+    color: var(--red, #ed3036);
+  }
+  .category-report-page:not(.product-report-page) .category-expand-button { max-width: 100%; overflow-wrap: anywhere; }
+  .category-report-page:not(.product-report-page) .category-expand-button strong {
+    min-width: 0;
+    color: var(--ink, #173b53);
+    font-size: 14px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .category-report-page:not(.product-report-page) .category-expand-button[aria-expanded="true"] strong { color: var(--ink, #173b53); }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(2),
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(4),
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(5) {
+    box-sizing: border-box;
+    padding-left: 7px;
+    border-left: 1px solid var(--line, #e2e8f0);
+    font-size: 11px;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(5) { padding-right: 2px; }
+  .category-report-page:not(.product-report-page) .category-summary-row > td[data-mobile-primary]::before { content: "Category"; }
+
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-product-row {
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line, #e2e8f0) 75%, transparent);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-product-row:last-child { border-bottom: 0; }
+
+  .category-report-page:not(.product-report-page) .category-product-row {
+    grid-template-columns: minmax(0, 1fr) minmax(54px, auto) minmax(78px, auto);
+    gap: 0;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-product-row > td[data-mobile-primary] {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .category-report-page:not(.product-report-page) .category-product-row > td[data-mobile-primary]::before,
+  .category-report-page:not(.product-report-page) .category-product-row > td:nth-child(3)::before { display: none; content: none; }
+  .category-report-page:not(.product-report-page) .category-product-name {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--ink, #173b53);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-product-row > td:nth-child(2) {
+    box-sizing: border-box;
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: 3px;
+    padding-left: 7px;
+    border-left: 1px solid var(--line, #e2e8f0);
+    color: var(--ink, #173b53);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .category-report-page:not(.product-report-page) .category-product-row > td:nth-child(2)::before {
+    content: "Qty:";
+    flex: 0 0 auto;
+    color: var(--muted, #718396);
+    font-size: 10px;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-product-row > td:nth-child(3) {
+    box-sizing: border-box;
+    grid-column: 3;
+    grid-row: 1;
+    align-items: flex-end;
+    justify-content: center;
+    padding-left: 7px;
+    border-left: 1px solid var(--line, #e2e8f0);
+    color: var(--ink, #173b53);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
+
+@media screen and (max-width: 440px) {
+  .category-report-page:not(.product-report-page) .category-summary-row {
+    grid-template-columns: minmax(0, 1fr) minmax(100px, .9fr);
+    column-gap: 10px;
+    row-gap: 6px;
+  }
+  .category-report-page:not(.product-report-page) .category-summary-row > td[data-mobile-primary] {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: center;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .category-report-page:not(.product-report-page) .bill-table-card .mobile-report-table > tbody > .category-summary-row > td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 3;
+  }
 }

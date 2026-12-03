@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import JSZip from 'jszip';
 import { conflictingProducts, imageCandidates, imageTarget, inspectImageZip, MAX_ZIP_BYTES,
-  normalizedImageName, readImageZip, runImageWorkers } from '../src/pages/productImageBatch.ts';
+  normalizedImageName, readImageZip, resolveImageMatch, runImageWorkers } from '../src/pages/productImageBatch.ts';
 
 const products = [
   { documentId: 'a', fields: { name: ' Masala   Dosa ', image: 'old.png', imagePath: 'legacy/path' } },
@@ -28,12 +28,42 @@ test('filename matching ignores only case, extension and whitespace; ambiguity i
   assert.deepEqual(imageCandidates('Coffee Large.png', products), []);
   assert.deepEqual(imageCandidates('Coffee (Large).jpg', products).map(product => product.documentId), ['b']);
   assert.equal(imageCandidates('Tea.webp', products).length, 2);
-  assert.deepEqual(imageCandidates('tea.webp', products).map(product => product.documentId), ['d'], 'exact case wins among case-only duplicates');
+  assert.deepEqual(imageCandidates('tea.webp', products).map(product => product.documentId), ['c', 'd'], 'case-only duplicates remain ambiguous');
   assert.deepEqual(imageCandidates('MASALA DOSA.jpeg', products).map(product => product.documentId), ['a'], 'upper case file matches');
   assert.deepEqual(imageCandidates('masala​ dosa﻿.JPG', [{ documentId: 'z', fields: { name: 'Masala Dosa​' } }]).map(product => product.documentId), ['z'],
     'invisible characters are ignored');
   assert.equal(imageCandidates('Masala Dosaa.png', products).length, 0);
   assert.deepEqual(imageTarget(products[0]!), { documentId: 'a', expectedImage: 'old.png', expectedImagePath: 'legacy/path', replaceExisting: false });
+});
+
+test('ZIP image matching prefers unique names, falls back to unique Search Codes, and rejects ambiguity', () => {
+  const records = [
+    { documentId: 'name', fields: { name: 'Cola', code: 'A1' } },
+    { documentId: 'number', fields: { name: 'Orange Soda', code: 2 } },
+    { documentId: 'string', fields: { name: 'Water', code: ' ABC123 ' } },
+  ];
+  assert.deepEqual(resolveImageMatch('cola.jpg', records), { product: records[0], matchedBy: 'name', ambiguous: false });
+  assert.deepEqual(resolveImageMatch('2.png', records), { product: records[1], matchedBy: 'code', ambiguous: false });
+  assert.deepEqual(resolveImageMatch('abc123.webp', records), { product: records[2], matchedBy: 'code', ambiguous: false });
+  assert.equal(resolveImageMatch('ORANGE SODA.jpg', records).matchedBy, 'name', 'name matching is case-insensitive and takes priority');
+  assert.deepEqual(resolveImageMatch('missing.jpg', records), { product: null, matchedBy: null, ambiguous: false });
+  const both = [{ documentId: 'both', fields: { name: 'Both', code: 'BOTH' } }];
+  assert.equal(resolveImageMatch('both.png', both).matchedBy, 'name', 'name takes priority when both keys identify the same product');
+});
+
+test('duplicate Search Codes and name/Search Code collisions require manual assignment', () => {
+  const duplicateCodes = [
+    { documentId: 'one', fields: { name: 'One', code: 'DUP' } },
+    { documentId: 'two', fields: { name: 'Two', code: 'dup' } },
+  ];
+  assert.deepEqual(resolveImageMatch('DUP.jpg', duplicateCodes), { product: null, matchedBy: null, ambiguous: true });
+
+  const nameCodeCollision = [
+    { documentId: 'name', fields: { name: 'ABC123', code: 'X1' } },
+    { documentId: 'code', fields: { name: 'Other', code: 'abc123' } },
+  ];
+  assert.deepEqual(resolveImageMatch('ABC123.png', nameCodeCollision), { product: null, matchedBy: null, ambiguous: true });
+  assert.deepEqual(resolveImageMatch('Tea.jpg', products), { product: null, matchedBy: null, ambiguous: true });
 });
 
 test('multiple images cannot silently target one product; excluding a row resolves the conflict', () => {

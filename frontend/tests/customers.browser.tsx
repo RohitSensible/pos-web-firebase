@@ -79,15 +79,48 @@ function checkLayout() {
     assert(bounds.left >= sidebar.right && document.elementFromPoint(sidebar.left + 20, sidebar.top + 20)?.closest('.dashboard-sidebar'), 'Sidebar remains visible and interactive');
   } else assert(!!document.querySelector('.mobile-menu'), 'Mobile sidebar control remains accessible');
 }
+function checkFormSections() {
+  const cards = [...document.querySelectorAll<HTMLElement>('.customer-form-section')];
+  assert(JSON.stringify(cards.map(card => card.querySelector('h4')?.textContent)) === JSON.stringify([
+    'Contact information', 'Business details', 'Credit & balance', 'Important dates',
+  ]), 'Customer fields remain grouped in the four numbered sections');
+  assert(JSON.stringify(cards.map(card => card.querySelector('.master-form-section-heading > span')?.textContent)) === JSON.stringify(['01', '02', '03', '04']),
+    'Customer section headings retain their visible numbering');
+  const labels = cards.map(card => [...card.querySelectorAll<HTMLElement>('.form-field > label')].map(label => label.textContent));
+  assert(JSON.stringify(labels) === JSON.stringify([
+    ['Name', 'Mobile Number', 'Alternate Mobile Number', 'Email ID'],
+    ['GST Number', 'Address'],
+    ['Credit Limit', 'Day Limit', 'Old Balance', 'Credit Only'],
+    ['Birth Date', 'Anniversary Date'],
+  ]), 'All existing fields remain in their related sections');
+  const business = cards[1]!;
+  const address = business.querySelector<HTMLElement>('#customer-address')!.parentElement!.getBoundingClientRect();
+  const gst = business.querySelector<HTMLElement>('#customer-gst')!.parentElement!.getBoundingClientRect();
+  assert(innerWidth > 680 ? address.width > gst.width : Math.abs(address.width - gst.width) < 2,
+    'Customer address spans the full available section width');
+  assert(cards.every(card => card.scrollWidth <= card.clientWidth + 1), 'Section cards have no horizontal overflow');
+  if (innerWidth > 680) {
+    assert(Math.abs(cards[0]!.getBoundingClientRect().left - cards[2]!.getBoundingClientRect().left) < 2
+      && Math.abs(cards[1]!.getBoundingClientRect().left - cards[3]!.getBoundingClientRect().left) < 2
+      && cards[0]!.getBoundingClientRect().right < cards[1]!.getBoundingClientRect().left
+      && Math.abs(cards[0]!.getBoundingClientRect().width - cards[1]!.getBoundingClientRect().width) < 2,
+    'Customer cards use two equal-width columns on desktop and tablet');
+  } else {
+    assert(cards.every((card, index) => !index || card.getBoundingClientRect().top >= cards[index - 1]!.getBoundingClientRect().bottom),
+      'Customer cards stack in logical order on mobile');
+  }
+  const page = document.querySelector<HTMLElement>('.customer-form-page')!;
+  assert(page.scrollWidth <= page.clientWidth + 1, 'Customer form has no horizontal overflow');
+  const undersized = [...page.querySelectorAll<HTMLElement>('.master-form-header-actions > button, .form-field input:not([type=checkbox]), .form-field select, .report-date-trigger')]
+    .filter(control => control.getBoundingClientRect().height < 44);
+  assert(!undersized.length, `Customer form controls and actions meet the 44px touch target${undersized.length ? `: ${undersized.map(control => `${control.id || control.getAttribute('aria-label') || control.className}=${control.getBoundingClientRect().height}`).join(', ')}` : ''}`);
+}
 void (async () => {
   await until(() => nav('Customer'), 'navigation');
   await openPage(); await until(() => document.querySelector('.customers-list'), 'existing customers');
   assert(document.querySelector('.customers-list')?.textContent?.includes('Database Customer') && document.querySelector('.customers-list')?.textContent?.includes('9876543210'), 'Customer menu displays database customer names and mobiles');
   add().click(); await until(form, 'customer form'); checkLayout();
-  const labels = [...document.querySelectorAll('.customer-form-fields > .form-field > label')].map(label => label.textContent);
-  assert(JSON.stringify(labels) === JSON.stringify(['Name', 'Mobile Number', 'Alternate Mobile Number', 'Email ID', 'GST Number', 'Address', 'Credit Limit', 'Day Limit', 'Old Balance', 'Birth Date', 'Anniversary Date', 'Credit Only']), 'All twelve fields appear in the requested order');
-  const bounds = [...document.querySelectorAll('.customer-form-fields > .form-field')].map(node => node.getBoundingClientRect());
-  assert(bounds.every((rect, index) => index === 0 || rect.top >= bounds[index - 1].bottom), 'Fields are arranged vertically');
+  checkFormSections();
   assert(!field('name').value && !field('contact').value && field('name').required && field('contact').required && !field('alt-contact').required, 'Name and primary mobile are required while alternate mobile stays optional');
   for (const [name, contact, first] of [['', '', 'name'], ['   ', '123', 'name'], ['Valid', '', 'contact'], ['Valid', '   ', 'contact'], ['Valid', '+ ()-', 'contact'], ['Valid', 'letters', 'contact']]) {
     edit('name', name); edit('contact', contact); await pause(); save().click(); await pause();
@@ -102,8 +135,10 @@ void (async () => {
   assert(!document.querySelector('.customer-field-error') && field('name').validity.valid && field('contact').validity.valid && field('alt-contact').value === '' && field('email').value === '', 'Corrected trimmed required values clear errors without requiring optional fields or new phone lengths');
   assert(field('credit-limit').value === '0' && field('day-limit').value === '0' && field('balance').value === '0', 'Numeric inputs use zero defaults');
   const light = getComputedStyle(document.querySelector('.customer-form-page')!).backgroundColor;
+  const lightCard = getComputedStyle(document.querySelector('.customer-form-section')!).backgroundColor;
   document.querySelector<HTMLButtonElement>('.theme-button')!.click(); await pause();
-  assert(getComputedStyle(document.querySelector('.customer-form-page')!).backgroundColor !== light, 'Customer form follows the existing dark theme');
+  assert(getComputedStyle(document.querySelector('.customer-form-page')!).backgroundColor !== light
+    && getComputedStyle(document.querySelector('.customer-form-section')!).backgroundColor !== lightCard, 'Customer form cards follow the existing dark theme');
   document.querySelector<HTMLButtonElement>('.theme-button')!.click(); await pause();
   edit('name', 'New Customer'); edit('contact', '9876543211'); edit('alt-contact', '9876543212'); edit('email', 'new@example.com'); edit('gst', '27ABCDE1234F1Z5');
   edit('address', 'Line one\nLine two', true); edit('credit-limit', '1500.50'); edit('day-limit', '15'); edit('balance', '-25.75'); await pause();
@@ -160,6 +195,7 @@ void (async () => {
   assert(records[0].balance === 75.25 && records[1].balance === -25.75 && records[1].anniversaryDate === anniversaryDate && records[1].birthdayDate === birthDate, 'Existing balances remain unchanged and both new dates stay distinct');
   document.querySelector<HTMLButtonElement>('.success-done')!.click(); await pause();
   document.querySelector<HTMLButtonElement>('[aria-label="Edit customer Database Customer"]')!.click(); await until(form, 'edit customer');
+  checkFormSections();
   edit('name', ' '); await pause(); save().click(); await pause(); checkFieldError('name');
   assert(updates.length === 0, 'Editing cannot save a blank name');
   edit('name', 'Edited Customer'); edit('contact', ' '); await pause(); save().click(); await pause(); checkFieldError('contact');

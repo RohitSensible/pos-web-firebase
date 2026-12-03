@@ -54,6 +54,30 @@ function select(id: string, value: string) {
 }
 const add = () => document.querySelector<HTMLButtonElement>('.category-header-row .btn-primary-add')!;
 const save = () => document.querySelector<HTMLButtonElement>('.employee-form-page button[type=submit]')!;
+function checkFormSections() {
+  const cards = [...document.querySelectorAll<HTMLElement>('.employee-form-section')];
+  assert(JSON.stringify(cards.map(card => card.querySelector('h4')?.textContent)) === JSON.stringify([
+    'Personal information', 'Work details', 'Balance & joining date', 'Account assignment',
+  ]), 'Employee fields remain grouped in four existing logical sections');
+  assert(JSON.stringify(cards.map(card => card.querySelector('.master-form-section-heading > span')?.textContent)) === JSON.stringify(['01', '02', '03', '04']),
+    'Employee section headings retain their visible numbering');
+  assert(cards.every(card => card.scrollWidth <= card.clientWidth + 1), 'Employee section cards have no horizontal overflow');
+  if (innerWidth > 680) {
+    assert(Math.abs(cards[0]!.getBoundingClientRect().left - cards[2]!.getBoundingClientRect().left) < 2
+      && Math.abs(cards[1]!.getBoundingClientRect().left - cards[3]!.getBoundingClientRect().left) < 2
+      && cards[0]!.getBoundingClientRect().right < cards[1]!.getBoundingClientRect().left
+      && Math.abs(cards[0]!.getBoundingClientRect().width - cards[1]!.getBoundingClientRect().width) < 2,
+    'Employee cards use two equal-width columns on desktop and tablet');
+  } else {
+    assert(cards.every((card, index) => !index || card.getBoundingClientRect().top >= cards[index - 1]!.getBoundingClientRect().bottom),
+      'Employee cards stack in logical order on mobile');
+  }
+  const page = document.querySelector<HTMLElement>('.employee-form-page')!;
+  assert(page.scrollWidth <= page.clientWidth + 1, 'Employee form has no horizontal overflow');
+  const undersized = [...page.querySelectorAll<HTMLElement>('.master-form-header-actions > button, .form-field input:not([type=checkbox]), .form-field select, .report-date-trigger')]
+    .filter(control => control.getBoundingClientRect().height < 44);
+  assert(!undersized.length, `Employee form controls and actions meet the 44px touch target${undersized.length ? `: ${undersized.map(control => `${control.id || control.getAttribute('aria-label') || control.className}=${control.getBoundingClientRect().height}`).join(', ')}` : ''}`);
+}
 async function submit() {
   const previous = submissions.length;
   save().click();
@@ -81,6 +105,12 @@ void (async () => {
     assert(add().textContent?.includes(`Add ${kind}`), `Add action is labelled ${kind}`);
     add().click(); await until(form, 'add form');
     assert(document.querySelector('#employee-form-title')?.textContent === `Add ${kind}`, `Add opens the ${kind} form`);
+    checkFormSections();
+    const lightCard = getComputedStyle(document.querySelector('.employee-form-section')!).backgroundColor;
+    document.querySelector<HTMLButtonElement>('.theme-button')!.click(); await pause();
+    assert(getComputedStyle(document.querySelector('.employee-form-section')!).backgroundColor !== lightCard,
+      'Employee form cards follow the existing dark theme');
+    document.querySelector<HTMLButtonElement>('.theme-button')!.click(); await pause();
     const bounds = document.querySelector('.employee-form-page')!.getBoundingClientRect();
     assert(bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0, 'Form fits the available content width');
     const workspace = document.querySelector('.dashboard-workspace')!.getBoundingClientRect();
@@ -120,6 +150,7 @@ void (async () => {
   assert(document.querySelector('.employees-table-scroll')?.textContent?.includes('9876543210'), 'Reopening fetches existing records and mobile numbers');
   document.querySelector<HTMLTableRowElement>('.employees-table-scroll tbody tr')!.click(); await pause();
   assert(document.querySelector('#employee-form-title')?.textContent === 'Edit Employee', 'Clicking an employee opens the edit form');
+  checkFormSections();
   assert(field('name').value === 'New Person' && field('short-name').value === 'NP' && field('balance').value === '25.50', 'Edit form loads the existing employee details');
   edit('name', 'Updated Person'); await pause();
   assert(field('short-name').value === 'NP', 'Editing the name preserves the existing short name');

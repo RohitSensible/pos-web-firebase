@@ -13,6 +13,8 @@ export interface OutletSummary {
   country: string;
   dealerCode: string;
   fssaiNo: string;
+  // Display-only; read from OUTLET.gstNo (empty when not set).
+  gstNo?: string;
   businessId: string;
   restaurantId: string;
   active: boolean;
@@ -105,17 +107,20 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
   const filteredOutlets = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return outlets;
-    if (mobileSearch) return searchRecords(outlets, searchQuery, outlet => ({ primary: [outlet.name], text: [outlet.name, outlet.branch, outlet.country], identifiers: [outlet.id, outlet.dealerCode, outlet.fssaiNo] }));
+    // Only the outlet-access admin sees outlet IDs, so only that account can search by them.
+    const ids = (outlet: OutletSummary) => accessAdmin ? [outlet.id] : [];
+    if (mobileSearch) return searchRecords(outlets, searchQuery, outlet => ({ primary: [outlet.name], text: [outlet.name, outlet.branch, outlet.country], identifiers: [...ids(outlet), outlet.dealerCode, outlet.fssaiNo, outlet.gstNo ?? ''] }));
 
     return outlets.filter(outlet => [
       outlet.name,
       outlet.branch,
       outlet.country,
-      outlet.id,
+      ...ids(outlet),
       outlet.dealerCode,
       outlet.fssaiNo,
+      outlet.gstNo ?? '',
     ].some(value => value.toLowerCase().includes(query)));
-  }, [outlets, searchQuery, mobileSearch]);
+  }, [outlets, searchQuery, mobileSearch, accessAdmin]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -229,7 +234,7 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
           <div className="outlet-state-card outlet-no-results">
             <Search />
             <strong>No matching outlets found.</strong>
-            <p>Try searching with a different name, branch, ID, or dealer code.</p>
+            <p>{accessAdmin ? 'Try searching with a different name, branch, ID, or dealer code.' : 'Try searching with a different name, branch, or dealer code.'}</p>
             <button type="button" onClick={clearSearch}><X aria-hidden="true" /> Clear search</button>
           </div>
         )}
@@ -243,12 +248,19 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
                   <div className="outlet-card-main">
                     <div className="outlet-card-heading">
                       <span className="outlet-icon"><Building2 /></span>
-                      <div><h2>{outlet.name}</h2><p><MapPin /> {outlet.branch || outlet.country || 'Branch not specified'}</p></div>
+                      <div>
+                        <h2>{outlet.name}</h2>
+                        <p className="outlet-card-meta">
+                          <span><MapPin /> {outlet.branch || outlet.country || 'Branch not specified'}</span>
+                          <span><CalendarDays /> Renewal {formatDate(outlet.renewalDate)}</span>
+                        </p>
+                      </div>
                       {outlet.isPrimary && <span className="primary-badge">Primary</span>}
                     </div>
+                    {/* Outlet IDs are shown only to the internal outlet-access admin account. */}
                     <dl>
-                      <div><dt>Outlet ID</dt><dd>{outlet.id}</dd></div>
-                      <div><dt><CalendarDays /> Renewal</dt><dd>{formatDate(outlet.renewalDate)}</dd></div>
+                      {accessAdmin && <div><dt>Outlet ID</dt><dd className="outlet-id">{outlet.id}</dd></div>}
+                      <div><dt>GST number</dt><dd className={outlet.gstNo?.trim() ? '' : 'outlet-gst-missing'}>{outlet.gstNo?.trim() || 'Not added'}</dd></div>
                       {outlet.fssaiNo && <div className="outlet-extra-detail"><dt>FSSAI number</dt><dd>{outlet.fssaiNo}</dd></div>}
                     </dl>
                   </div>
@@ -265,7 +277,7 @@ export const OutletSelectionPage = ({ session, onSelect, onLogout }: OutletSelec
                       onClick={() => { setRemoveTarget(outlet); setRemoveError(''); }}>
                       <Trash2 aria-hidden="true" /><span>Remove Access</span>
                     </button>}
-                    <button type="button" disabled={!outlet.active} aria-label={`Open outlet ${outlet.name} (${outlet.id})`} onClick={() => onSelect(outlet)}>Open outlet</button>
+                    <button type="button" disabled={!outlet.active} aria-label={accessAdmin ? `Open outlet ${outlet.name} (${outlet.id})` : `Open outlet ${outlet.name}`} onClick={() => onSelect(outlet)}>Open outlet</button>
                   </div>
                 </div>
               </article>

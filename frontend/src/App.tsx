@@ -67,6 +67,9 @@ const StockTransferReportPage = lazy(() => import('./pages/StockTransferReportPa
 const StockTransferPage = lazy(() => import('./pages/StockTransferPage.tsx').then(module => ({ default: module.StockTransferPage })));
 
 const disabledNavigationItems = new Set(['Operations:Broadcast', 'Operations:Multicounter']);
+const hiddenNavigationItems = new Set(
+  STOCK_TRANSFER_REPORT_IN_PROGRESS ? ['Reports:Stock Transfer Report'] : [],
+);
 
 function Sparkline({ tone = 'cyan', compact = false }: { tone?: 'cyan' | 'green' | 'muted'; compact?: boolean }) {
   return (
@@ -241,6 +244,15 @@ function localDayId(): string {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+// Display-only renewal text from the selected outlet's existing renewalDate (epoch ms). Uses the same
+// date format as the outlet selection page; it never takes part in subscription enforcement.
+function renewalDateLabel(timestamp: unknown): string {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) return 'Renewal date not available';
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return 'Renewal date not available';
+  return `Valid till ${new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(date)}`;
 }
 
 function formatMoney(value = 0): string {
@@ -661,7 +673,8 @@ function Application() {
               </NavigationSectionHeading>
               {openGroup === group.label && (
                 <div className="nav-group-items" id={phoneDrawer ? `phone-nav-${group.label.toLowerCase()}` : undefined}>
-                  {group.items.filter(item => !disabledNavigationItems.has(`${group.label}:${item.label}`)).map((item) => (
+                  {group.items.filter(item => !disabledNavigationItems.has(`${group.label}:${item.label}`)
+                    && !hiddenNavigationItems.has(`${group.label}:${item.label}`)).map((item) => (
                     <button
                       key={item.label}
                       type="button"
@@ -681,9 +694,9 @@ function Application() {
         </nav>
         <div className="sidebar-footer">
           <div className="plan-card">
-            <small>Your Plan</small>
-            <div><strong>POS Pro</strong><span>Active</span></div>
-            <p>Valid till 24 Jan 2029</p>
+            {/* "Active" only after the server's usage admission (which checks the subscription) succeeded. */}
+            <div><strong>Subscription</strong>{usage.authorized && !usage.expired && <span>Active</span>}</div>
+            <p><CalendarDays aria-hidden="true" />{renewalDateLabel(selectedOutlet.renewalDate)}</p>
             <button type="button">Upgrade Plan</button>
           </div>
           <button type="button" className="sidebar-logout" onClick={requestLogout}><LogOut aria-hidden="true" /> Logout</button>

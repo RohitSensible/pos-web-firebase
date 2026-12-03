@@ -5,16 +5,67 @@
 .employees-table-scroll th, .employees-table-scroll td { padding: 15px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 .employees-table-scroll th { color: var(--muted); font-size: 11px; font-weight: 600; }
 .employees-notice { margin-bottom: 16px; color: var(--green); font-size: 13px; }
-.category-modal.employee-form-page { width: 100%; max-width: none; min-height: calc(100dvh - 132px); background: var(--card); }
-.employee-form-page > form { display: flex; flex-direction: column; min-height: inherit; }
+.category-modal.employee-form-page {
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  min-height: 0;
+  margin: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--card);
+}
+.employee-form-page > form { display: flex; flex-direction: column; min-height: 0; }
 .employee-form-page > form > .modal-footer { margin-top: auto; }
-.employee-form-page .employees-form-fields { align-content: start; }
+.employee-form-page .master-form-header { gap: 14px; padding: 18px 24px; }
+.employee-form-page .master-form-title { gap: 12px; }
+.employee-form-page .master-form-icon { width: 42px; height: 42px; flex-basis: 42px; border-radius: 12px; }
+.employee-form-page .master-form-title h3 { font-size: 20px; }
+.employee-form-page .master-form-title p { margin-top: 3px; }
+.employee-form-page .master-form-header-actions { gap: 8px; }
+.employee-form-page .master-form-header-actions > :is(.btn-secondary, .btn-primary-add) {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.employee-form-page .employees-form-fields {
+  align-content: start;
+  max-width: none;
+  padding: 18px 24px 24px;
+  gap: 16px;
+}
+.employee-form-page .master-form-section-heading { gap: 8px; margin-top: 8px; padding-bottom: 8px; }
+.employee-form-page .master-form-section-card .master-form-section-heading { margin-top: 0; }
+.employee-form-page .master-form-section-heading > span { width: 24px; height: 24px; border-radius: 7px; }
+.employee-form-page .master-form-section-heading h4 { font-size: 13px; }
+.employee-form-page .form-field { gap: 6px; }
+.employee-form-page .form-field label { font-size: 12px; }
+.employee-form-page .form-field :is(input:not([type=checkbox]), textarea, select) {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.employee-form-page .report-date-trigger { height: 44px; }
+.employee-form-page .employees-save-error { padding: 0 24px 14px; }
 .employees-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 24px; border: 0; min-width: 0; }
 .employees-form-fields .form-field { min-width: 0; margin: 0; }
 .employees-form-fields input, .employees-form-fields select { width: 100%; min-width: 0; }
-.employees-save-error { padding: 0 24px 16px; color: var(--red); font-size: 13px; }
-@media (max-width: 820px) { .category-modal.employee-form-page { min-height: calc(100dvh - 98px); } }
-@media (max-width: 680px) { .employees-form-fields { grid-template-columns: minmax(0, 1fr); padding: 18px; } }
+.employee-form-page.master-form-page > form > .master-form-header .modal-close-btn { width: 44px; height: 44px; }
+.employees-save-error { color: var(--red); font-size: 13px; }
+@media (max-width: 820px) {
+  .category-modal.employee-form-page { max-height: calc(100dvh - 32px); }
+  .employee-form-page .employees-form-fields { max-width: 100%; padding: 16px 20px 20px; gap: 12px; }
+}
+@media (max-width: 680px) {
+  .category-modal.employee-form-page { max-height: calc(100dvh - 32px); }
+  .employee-form-page .master-form-header { padding: 14px 16px; gap: 10px; }
+  .employee-form-page .master-form-header-actions { flex: 1 1 100%; justify-content: flex-end; margin-left: 0; }
+  .employee-form-page .master-form-header-actions > :is(.btn-secondary, .btn-primary-add) { min-height: 44px; }
+  .employee-form-page .employees-form-fields { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 18px; gap: 12px; }
+  .employee-form-page .master-form-section-card { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .employee-form-page .form-field :is(input:not([type=checkbox]), textarea, select) { min-height: 44px; }
+  .employee-form-page .report-date-trigger { height: 44px; }
+  .employee-form-page .employees-save-error { padding: 0 16px 14px; }
+}
 
 .employees-table-scroll tbody tr { cursor: pointer; }
 .employees-table-scroll tbody tr:hover { background: color-mix(in srgb, var(--blue) 5%, var(--card)); }

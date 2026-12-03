@@ -48,6 +48,23 @@ test('maps all source columns to the supplied existing fields and approved narro
   assert.equal(f.onlineSynced, false); assert.equal(f.selected, false);
 });
 
+test('blank Category No resolves by name and a blank Search Code receives the next outlet code', async () => {
+  const cells = [...row]; cells[7] = ''; cells[13] = '';
+  const checked = await checkAuthorizedProductImport('user', 'outlet', source([cells]), {
+    ...deps, readProducts: async () => [{ id: 'existing', fields: { code: 41 } }],
+  });
+  assert.equal(checked.status, 200);
+  assert.equal(checked.body.data?.canUpload, true);
+  assert.equal(checked.body.data?.documents[0]?.fields.category, 'existing-category');
+  assert.equal(checked.body.data?.documents[0]?.fields.code, 42);
+
+  const premisesCells = [...cells, '30'];
+  const premisesSource = [ [...PRODUCT_COLUMNS, 'AC Table'].join(','), premisesCells.join(',') ].join('\n');
+  const premises = validateProductImport(premisesSource, categories, taxes, 'premises');
+  assert.equal(premises.canUpload, true);
+  assert.equal(premises.documents[0]?.fields.category, 'existing-category');
+});
+
 test('different Price 1, unsupported units, nonzero stock and missing numerics block every write', () => {
   for (const [column, value] of [[3, '30'], [10, 'kg'], [11, '5'], [2, '']] as const) {
     const bad = [...row]; bad[column] = value;

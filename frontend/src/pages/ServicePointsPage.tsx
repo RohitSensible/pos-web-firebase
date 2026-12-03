@@ -4,7 +4,7 @@ import { useActionConfirmation } from '../utils/useActionConfirmation.tsx';
 import { useTimedNotice } from '../utils/useTimedNotice.ts';
 import { useWorkspaceBack } from '../utils/useWorkspaceBack.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MoreVertical, Pencil, Printer, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { MoreVertical, Pencil, Printer, RefreshCw, Save, Search, Trash2, X } from 'lucide-react';
 import { DeleteConfirmation } from './DeleteConfirmation.tsx';
 import { DeleteAllError, deleteAllRecords } from './deleteAllApi.ts';
 import { SuccessPopup } from './SuccessPopup.tsx';
@@ -31,6 +31,9 @@ export function ServicePointsPage(props: Props) {
 function ServicePointsContent({ outlet, token, onSessionExpired }: Props) {
   const [rows, setRows] = useState<ServicePoint[] | null>(null);
   const [error, setError] = useState(''), [notice, setNotice] = useTimedNotice(false);
+  const [search, setSearch] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const clearSearch = () => { setSearch(''); searchInput.current?.focus(); };
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
   const { confirmAction, confirmation } = useActionConfirmation(!!draft);
@@ -62,6 +65,13 @@ function ServicePointsContent({ outlet, token, onSessionExpired }: Props) {
     })();
     return () => controller.abort();
   }, [outlet.id, token, onSessionExpired, reload]);
+  const query = search.trim().toLocaleLowerCase();
+  const visibleRows = (rows ?? []).filter(row => [
+    row.name, row.header, row.subHeader, row.footer, row.printerIpAddress, row.usbPath ?? '',
+    row.paperSize === null ? '' : `${row.paperSize} Inch`,
+    row.printerType === null ? '' : printerTypes[row.printerType] ?? '',
+    row.port === null ? '' : String(row.port),
+  ].some(value => value.toLocaleLowerCase().includes(query)));
   // Products assigned to any service point become unassigned, as with a single deletion.
   const deleteAllServicePoints = async () => {
     if (busy.current) return;
@@ -174,11 +184,24 @@ function ServicePointsContent({ outlet, token, onSessionExpired }: Props) {
         </div>
       </div></div>
     {notice && <SuccessPopup message={notice} onDismiss={() => setNotice('')} />}
+    {rows !== null && !error && <div className="service-point-search">
+      <label htmlFor="service-point-search">Search service points</label>
+      <div className="service-point-search-field">
+        <Search size={16} aria-hidden="true" />
+        <input ref={searchInput} id="service-point-search" type="search" value={search}
+          placeholder="Name, printer type, header or connection details"
+          onChange={event => setSearch(event.target.value)} aria-describedby="service-point-search-count" />
+        {search && <button type="button" aria-label="Clear service point search" onClick={clearSearch}><X size={15} aria-hidden="true" /></button>}
+      </div>
+      <p id="service-point-search-count" role="status" aria-live="polite" aria-atomic="true">{visibleRows.length} of {rows.length} service points</p>
+    </div>}
     {error ? <div className="service-point-state" role="alert">{error}<button type="button" className="btn-secondary" onClick={() => { setRows(null); setError(''); setReload(value => value + 1); }}><RefreshCw size={15} />Retry</button></div>
       : rows === null ? <p className="service-point-state" role="status" data-inline-loading>Loading service points…</p>
       : !rows.length ? <p className="service-point-state">No service points yet. Add a service point to get started.</p>
+      : !visibleRows.length ? <div className="service-point-state" role="status"><Search size={24} aria-hidden="true" /><strong>No matching service points</strong>
+        <p>Try a different search or clear it to see all service points.</p><button type="button" className="btn-secondary" onClick={clearSearch}>Clear search</button></div>
       : <div className="service-points-table" role="region" aria-label="Service point records" tabIndex={0}><table className="mobile-record-table"><thead><tr><th scope="col">Name</th><th scope="col">Paper Size</th><th scope="col">Printer Type</th><th scope="col">Header</th><th scope="col">Sub Header</th><th scope="col">Footer</th><th scope="col">Actions</th></tr></thead><tbody>
-        {rows.map(row => <tr key={row.documentId} onClick={() => openEdit(row)}><td data-label="Service point" className="mobile-record-name"><button type="button" className="service-point-name-button" aria-label={`Edit service point ${row.name || 'Unnamed service point'}`} onClick={event => { event.stopPropagation(); openEdit(row); }}>{row.name || 'Unnamed service point'}</button></td><td data-label="Paper size">{row.paperSize === 2 || row.paperSize === 3 ? `${row.paperSize} Inch` : '—'}</td><td data-label="Printer type">{row.printerType !== null && printerTypes[row.printerType] || '—'}</td><td data-label="Header">{row.header || '—'}</td><td data-label="Sub header">{row.subHeader || '—'}</td><td data-label="Footer">{row.footer || '—'}</td><td className="mobile-record-actions"><div><button type="button" className="mobile-record-edit" onClick={event => { event.stopPropagation(); openEdit(row); }}><Pencil size={14} />Edit</button><button type="button" className="service-point-delete-button" aria-label={`Delete service point ${row.name || 'Unnamed service point'}`} onClick={event => { event.stopPropagation(); setNotice(''); setDeleteError(''); setDeleting(row); }}><Trash2 size={15} />Delete</button></div></td></tr>)}
+        {visibleRows.map(row => <tr key={row.documentId} onClick={() => openEdit(row)}><td data-label="Service point" className="mobile-record-name"><button type="button" className="service-point-name-button" aria-label={`Edit service point ${row.name || 'Unnamed service point'}`} onClick={event => { event.stopPropagation(); openEdit(row); }}>{row.name || 'Unnamed service point'}</button></td><td data-label="Paper size">{row.paperSize === 2 || row.paperSize === 3 ? `${row.paperSize} Inch` : '—'}</td><td data-label="Printer type">{row.printerType !== null && printerTypes[row.printerType] || '—'}</td><td data-label="Header">{row.header || '—'}</td><td data-label="Sub header">{row.subHeader || '—'}</td><td data-label="Footer">{row.footer || '—'}</td><td className="mobile-record-actions"><div><button type="button" className="mobile-record-edit" onClick={event => { event.stopPropagation(); openEdit(row); }}><Pencil size={14} />Edit</button><button type="button" className="service-point-delete-button" aria-label={`Delete service point ${row.name || 'Unnamed service point'}`} onClick={event => { event.stopPropagation(); setNotice(''); setDeleteError(''); setDeleting(row); }}><Trash2 size={15} />Delete</button></div></td></tr>)}
       </tbody></table></div>}
     {deleting && <DeleteConfirmation kind="service point" name={deleting.name || 'Unnamed service point'} busy={deleteBusy} error={deleteError}
       onCancel={() => { if (!busy.current) setDeleting(null); }} onConfirm={() => void confirmDelete()} />}

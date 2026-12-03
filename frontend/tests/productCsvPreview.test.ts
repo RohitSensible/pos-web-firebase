@@ -112,6 +112,19 @@ test('category values are preserved without guessing a category match or ID', ()
   assert.equal(preview.rows[0]?.errors.length, 0);
 });
 
+test('blank Category No is allowed in standard and premises imports', () => {
+  const row = [...sample];
+  row[7] = '';
+  const standard = parseProductCsv(sheet([row])).rows[0]!;
+  assert.equal(standard.errors.length, 0);
+  assert.ok(standard.warnings.some(issue => issue.column === 'Category No' && /resolved by name/.test(issue.message)));
+
+  const premisesRow = [...row, '30'];
+  const premises = parseProductCsv(sheet([premisesRow], ',', [...PRODUCT_COLUMNS, 'AC Table']), 'premises').rows[0]!;
+  assert.equal(premises.errors.length, 0);
+  assert.ok(premises.warnings.some(issue => issue.column === 'Category No'));
+});
+
 test('wrong cell count retains missing and extra values for review', () => {
   for (const row of [sample.slice(0, 13), [...sample, 'extra']]) {
     const result = parseProductCsv(sheet([row])).rows[0]!;

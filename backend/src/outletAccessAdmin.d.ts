@@ -25,4 +25,8 @@ export declare function grantOutletAccess(db: Firestore, profileId: string | nul
     self: boolean;
     alreadyHadAccess: boolean;
 }>;
+export declare function removeOutletAccess(db: Firestore, profileId: string | null, assigned: (profile: Record<string, unknown>) => string[], raw: unknown, log?: (entry: Record<string, unknown>) => void): Promise<{
+    outletId: string;
+    alreadyRemoved: boolean;
+}>;
 //# sourceMappingURL=outletAccessAdmin.d.ts.map

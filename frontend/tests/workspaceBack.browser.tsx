@@ -104,12 +104,15 @@ void (async () => {
   for (const [label, title] of [
     ['Day Wise Report', 'Daywise Report'], ['Shift Summary Report', 'Shift Summary Report'],
     ['Category Wise', 'Category Wise Report'], ['Product Wise', 'Product Wise Report'], ['Stock Report', 'Stock Report'],
-    ['Stock In-Out Report', 'Stock In-Out Report'], ['Stock Transfer Report', 'Stock Transfer Report'],
+    ['Stock In-Out Report', 'Stock In-Out Report'],
     ['GST Report', 'GST Report'], ['GST Report Day Wise', 'GST Report Day Wise'], ['Bill Wise Sale Report', 'Bill Wise Sale Report'],
   ]) {
     await open('Reports', label!);
     await until(() => document.querySelector('.bill-report-heading h1')?.textContent?.trim() === title, label!);
     inlineHeading(title!);
+    if (label === 'Day Wise Report') {
+      assert(!item('Stock Transfer Report'), 'Stock Transfer Report is hidden from the Reports sidebar while it is in progress');
+    }
   }
   document.getElementById('test-results')!.textContent = JSON.stringify({ passed: checks.length, checks });
 })().catch(error => { document.getElementById('test-results')!.textContent = JSON.stringify({ failed: String(error), checks }); });

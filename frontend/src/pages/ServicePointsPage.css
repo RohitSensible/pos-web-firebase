@@ -12,10 +12,22 @@
 .service-point-error { margin: 0; padding: 0 32px 20px; color: var(--red); font-size: 13px; }
 .service-point-notice { color: var(--green); font-size: 13px; }
 .service-point-state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--muted); font-size: 13px; text-align: center; }
+.service-point-state strong { color: var(--ink); }
+.service-point-state p { margin: 0; }
+.service-point-search { display: grid; gap: 8px; min-width: 0; }
+.service-point-search > label { color: var(--ink); font-size: 13px; font-weight: 600; }
+.service-point-search-field { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--muted); }
+.service-point-search-field:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.service-point-search-field > svg { flex: 0 0 auto; }
+.service-point-search-field input { flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: 10px 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; }
+.service-point-search-field input:focus-visible { outline: 0; }
+.service-point-search-field button { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 7px; background: var(--workspace); color: var(--muted); cursor: pointer; }
+.service-point-search-field button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.service-point-search > p { margin: 0; color: var(--muted); font-size: 13px; }
 .service-points-page { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .service-points-page > .category-header-row { align-items: start; }
 .service-points-page .category-header-actions { align-items: center; }
-.service-points-table { min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.service-points-table { width: 100%; min-width: 0; max-width: 1100px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .service-points-table table { width: 100%; border-collapse: collapse; color: var(--ink); font-size: 13px; }
 .service-points-table :is(th, td) { padding: 18px 20px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; white-space: pre-wrap; min-width: 100px; overflow-wrap: anywhere; line-height: 1.6; }
 .service-points-table th { padding-block: 14px; background: var(--workspace); color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
@@ -23,7 +35,7 @@
 .service-points-table .mobile-record-actions > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .service-points-table:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 @media screen and (min-width: 1025px), screen and (min-width: 821px) and (min-height: 601px) {
-  .service-points-table table { min-width: 1120px; table-layout: fixed; }
+  .service-points-table table { min-width: 1000px; table-layout: fixed; }
   .service-points-table :is(th, td):first-child { width: 18%; }
   .service-points-table :is(th, td):nth-child(2) { width: 10%; }
   .service-points-table :is(th, td):nth-child(3) { width: 12%; }
@@ -45,3 +57,200 @@
 .service-point-delete-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (max-width: 820px) { .category-modal.service-point-form-page { min-height: calc(100dvh - 98px); } }
 @media (max-width: 680px) { .service-point-fields { padding: 24px 18px; } .service-point-connection { grid-template-columns: minmax(0, 1fr); } .service-point-error { padding: 0 18px 20px; } }
+
+.service-points-page { gap: 20px; }
+.service-point-search { width: 100%; max-width: 640px; gap: 6px; }
+.service-point-search-field button { flex-basis: 44px; width: 44px; height: 44px; }
+.service-point-state { gap: 12px; padding: 32px 20px; }
+.service-point-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 18px;
+  padding: 22px 28px 26px;
+}
+.service-point-fields > .form-field:has(> #service-point-name),
+.service-point-fields > .form-field:has(> #service-point-usb),
+.service-point-fields > .form-field:has(> #service-point-footer),
+.service-point-fields > .service-point-connection,
+.service-point-fields > p { grid-column: 1 / -1; }
+.service-point-options {
+  align-content: start;
+  gap: 8px 12px;
+  padding: 12px 14px;
+}
+.service-point-options label { min-height: 44px; padding: 6px 8px; border-radius: 8px; }
+.service-point-connection {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--workspace) 16%, var(--card));
+}
+.service-point-form-page { overflow: visible; }
+.service-point-form-page > form > .master-form-header {
+  position: sticky;
+  top: var(--page-sticky-top, 68px);
+  z-index: 16;
+}
+.service-point-form-page .master-form-header-actions { gap: 8px; }
+.service-point-form-page .form-field textarea { min-height: 88px; }
+.service-points-page .category-options-menu button {
+  min-height: 36px;
+  color: var(--red);
+}
+.service-points-page .category-options-menu button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--red) 9%, var(--card));
+}
+.service-points-page .service-points-table { max-width: 1000px; }
+.service-points-page .service-points-table .mobile-record-actions > div { gap: 8px; }
+.service-points-page .service-points-table .mobile-record-edit { display: none; }
+.service-points-page .service-point-delete-button { min-height: 36px; padding: 8px 10px; }
+.service-points-page .category-options-menu button:focus-visible,
+.service-points-page .category-menu-toggle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+@media screen and (min-width: 821px) and (max-width: 1320px) {
+  .service-points-page .service-points-table {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .service-points-page .service-points-table .mobile-record-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border-collapse: separate;
+  }
+  .service-points-page .service-points-table .mobile-record-table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .service-points-page .service-points-table .mobile-record-table > tbody {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+  }
+  .service-points-page .service-points-table .mobile-record-table > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+  }
+  .service-points-page .service-points-table .mobile-record-table > tbody > tr > td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    order: 1;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .service-points-page .service-points-table .mobile-record-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .service-points-page .service-points-table .mobile-record-table td.mobile-record-name {
+    grid-column: 1 / -1;
+    order: 0;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .service-points-page .service-points-table .mobile-record-table td:nth-child(n+4):nth-child(-n+6) {
+    grid-column: 1 / -1;
+  }
+  .service-points-page .service-points-table .mobile-record-table td.mobile-record-actions {
+    grid-column: 1 / -1;
+    order: 2;
+    align-items: stretch;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .service-points-page .service-points-table .mobile-record-actions > div {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 10px;
+  }
+  .service-points-page .service-points-table .mobile-record-actions > div > button {
+    flex: 1 1 100px;
+    min-height: 44px;
+  }
+  .service-points-page .service-points-table .mobile-record-table > tbody > tr:has(> td[colspan]) {
+    display: block;
+  }
+}
+
+@media screen and (min-width: 1321px) {
+  .service-points-page .service-points-table { max-width: 1000px; overflow-x: hidden; }
+  .service-points-page .service-points-table table { min-width: 0; }
+  .service-points-page .service-points-table :is(th, td) {
+    min-width: 0;
+    padding: 12px 14px;
+    line-height: 1.45;
+  }
+  .service-points-page .service-points-table th { padding-block: 10px; }
+  .service-points-page .service-points-table :is(th, td):first-child { width: 18%; }
+  .service-points-page .service-points-table :is(th, td):nth-child(2) { width: 10%; }
+  .service-points-page .service-points-table :is(th, td):nth-child(3) { width: 12%; }
+  .service-points-page .service-points-table :is(th, td):nth-child(n+4):nth-child(-n+6) { width: 15%; }
+  .service-points-page .service-points-table :is(th, td):last-child { width: 15%; }
+}
+
+@media screen and (max-width: 900px) {
+  .service-point-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+@media screen and (max-width: 820px), screen and (max-width: 1024px) and (max-height: 600px) {
+  .service-point-search { max-width: none; }
+  .service-point-form-page .master-form-header-actions > .modal-close-btn { width: 44px; height: 44px; }
+  .service-points-page .category-options-menu button { min-height: 44px; }
+  .service-points-page .service-point-delete-button,
+  .service-points-page .service-points-table .mobile-record-edit { min-height: 44px; }
+  .retail-dashboard-shell .dashboard-workspace:has(> .service-points-page):has(.mobile-add-trigger) {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (pointer: coarse) {
+  .service-points-page .category-menu-toggle,
+  .service-points-page .category-header-actions > .mobile-add-trigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .service-points-page .service-point-delete-button { min-height: 44px; }
+  .service-point-form-page .master-form-header-actions > .modal-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .service-point-form-page .action-popup .modal-close-btn,
+  .service-points-page .action-popup .modal-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .service-point-form-page .action-popup .modal-footer > button,
+  .service-points-page .action-popup .modal-footer > button { min-height: 44px; }
+  .service-points-page .category-options-menu button { min-height: 44px; }
+}
+
+@media screen and (max-width: 680px) {
+  .service-point-fields { padding: 20px 18px; }
+  .service-point-form-page .form-field textarea { min-height: 96px; }
+}

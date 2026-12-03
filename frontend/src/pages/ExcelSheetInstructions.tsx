@@ -31,8 +31,8 @@ const numericColumns = new Set([2, 3, 4, 5, 7, 8, 11, 13]);
 const instructions = [
   { title: 'Keep all 14 columns', text: 'Use the headers and order shown, from Product Name to Search Code. Header matching ignores letter case and extra spaces. Keep the header in the first nonblank row.' },
   { title: 'Save as CSV', text: 'Use UTF-8 CSV (.csv); TSV is also accepted. Maximum 5 MB and 10,000 product rows. XLS and XLSX files are not supported.' },
-  { title: 'Match the category name', text: 'Category Name must exactly match an existing category in the selected outlet. The example categories are illustrative, not your POS records.' },
-  { title: 'Use its category number', text: 'Category No must be the number of that same existing category in Category Master. Do not use the spreadsheet row number.' },
+  { title: 'Match the category name', text: 'Category Name is required. Existing categories are matched by name; new category names are created during upload. The example categories are illustrative, not your POS records.' },
+  { title: 'Category number is optional', text: 'Keep the Category No column, but its cells may be blank. Categories are resolved by name, and new categories receive sequential numbers after the outlet’s highest existing number.' },
   { title: 'Check prices and cell values', text: 'Default Price and Price 1 must match. Fill numeric cells, using zero where applicable. Spaces around values are ignored on import; internal name spaces are preserved. Current CSV checks still reject decimal points and prohibited punctuation.' },
   { title: 'Start with zero stock', text: 'Stock must be numeric. This uploader currently accepts only 0 opening stock. Unit Type must be number.' },
   { title: 'Use YES or NO', text: 'Weightable accepts YES or NO, in either letter case. Do not use true, false or a tick mark in the file.' },

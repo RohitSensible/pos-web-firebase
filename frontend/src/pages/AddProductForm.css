@@ -144,3 +144,23 @@
   .edit-product-modal > form > .modal-body > .product-pricing-fields { grid-column: 1 / -2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; }
   .edit-product-modal > form > .modal-body > .product-section-heading:has(+ .local-image-picker) { display: none; }
 }
+
+/* Sticky Cancel/Save footer on desktop and tablet landscape. Phones and tablet portrait keep
+   their existing sticky header Save button. `clip` keeps the rounded edge without creating a
+   scroll container, so the footer sticks to the page scroll. */
+@media screen and (min-width: 1025px), screen and (min-width: 821px) and (min-height: 601px) {
+  .category-modal.add-product-modal { overflow: clip; }
+  .add-product-modal > form > .modal-footer { position: sticky; bottom: 0; z-index: 5; }
+  .add-product-modal > form > .modal-body :is(input, select, textarea, button) { scroll-margin-bottom: 96px; }
+}
+
+.product-pricing-fields {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--workspace) 28%, var(--card));
+}
+
+@media screen and (max-width: 600px) {
+  .product-pricing-fields { padding: 12px; }
+}

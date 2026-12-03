@@ -18,8 +18,11 @@
 .gst-items-table td:first-child small { color: #8a99a6; font-size: 8px; }
 .gst-items-table td:last-child, .gst-items-table th:last-child { text-align: right; }
 .gst-report-page .gst-print-only-row { display: none; }
+/* Outlet GST number under the report title; stays visible in print. */
+.gst-report-page .bill-report-heading p.report-gst-number { display: block; margin-top: 4px; font-size: 12px; }
+.gst-report-page .bill-report-heading p.report-gst-number strong { font-weight: 700; }
 
-@page gst-report { size: A4 landscape; margin: 10mm; }
+@page gst-report { size: A4 portrait; margin: 10mm; }
 
 @media print {
   html:has(.gst-report-page), body:has(.gst-report-page),
@@ -54,4 +57,50 @@
   .gst-report-page thead { display: table-header-group; }
   .gst-report-page tfoot { display: table-row-group; }
   .gst-report-page tr { break-inside: avoid; }
+}
+
+/* Screen-only layout (print/PDF rules above are unchanged). Table mode only: phone record cards
+   (max-width 600px, or max-width 1024px with max-height 500px) keep the shared mobile layout. */
+@media screen and (min-width: 601px) and (min-height: 501px), screen and (min-width: 1025px) {
+  /* Table tiers follow the table card's own width. All 10 columns fit from about 1100px; below that
+     spacing is compacted, and below 860px Product Name and Tax Type are collapsed on screen (they stay in
+     the bill details, print and Excel). `collapse` on the existing <col> elements keeps the colSpan
+     totals footer aligned. */
+  .gst-report-page .bill-table-card { container: gst-table / inline-size; }
+  .gst-report-page .bill-table-card table { min-width: 0; }
+  @container gst-table (max-width: 1099.98px) {
+    .gst-report-page .bill-table-card th,
+    .gst-report-page .bill-table-card td:nth-child(2) { white-space: normal; }
+    .gst-report-page .bill-table-card :is(th, td) { padding-inline: 10px; }
+    .gst-report-page .bill-table-card .gst-products-cell { min-width: 150px; }
+  }
+  @container gst-table (max-width: 859.98px) {
+    .gst-report-page col.gst-col-products,
+    .gst-report-page col.gst-col-type { visibility: collapse; }
+    /* Give the collapsed columns no width first, so their space goes to the visible columns.
+       Header and body cells only: footer cells 3 and 4 are amounts (the footer uses colSpan). */
+    .gst-report-page .bill-table-card :is(thead th, tbody td):is(:nth-child(3), :nth-child(4)) {
+      width: 0; min-width: 0; max-width: 0; padding: 0; border: 0; overflow: hidden; font-size: 0;
+    }
+    .gst-report-page .bill-table-card .gst-products-cell .gst-product-names { display: none; }
+  }
+}
+
+/* Desktop filters: Apply, Reset and Refresh stay together on one line. Below 1360px the five fields use
+   the full row and the buttons sit right-aligned beneath them, so the date fields are never clipped. */
+@media screen and (min-width: 1101px) {
+  section.bill-report-page.gst-report-page .bill-report-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  section.bill-report-page.gst-report-page .bill-report-filters .bill-filter-buttons { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: nowrap; }
+  section.bill-report-page.gst-report-page .bill-report-filters .bill-filter-buttons button { flex: 0 0 auto; }
+}
+@media screen and (min-width: 1360px) {
+  section.bill-report-page.gst-report-page .bill-report-filters { grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) repeat(3, minmax(0, 1fr)) auto; }
+  section.bill-report-page.gst-report-page .bill-report-filters .bill-filter-buttons { grid-column: auto; }
+}
+/* Tablet (table mode): three columns, Bill search spans two, buttons together on their own line. */
+@media screen and (min-width: 601px) and (max-width: 1100px) and (min-height: 501px) {
+  section.bill-report-page.gst-report-page .bill-report-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  section.bill-report-page.gst-report-page .bill-report-filters > label:nth-child(5) { grid-column: span 2; }
+  section.bill-report-page.gst-report-page .bill-report-filters .bill-filter-buttons { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: nowrap; }
+  section.bill-report-page.gst-report-page .bill-report-filters .bill-filter-buttons button { flex: 0 0 auto; }
 }

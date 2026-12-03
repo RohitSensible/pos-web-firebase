@@ -88,6 +88,8 @@ void (async () => {
   select(PREMISES_PRODUCT_COLUMNS);
   await until(() => document.querySelectorAll('tbody tr').length === 12, 'all-row preview');
   assert(document.querySelectorAll('thead th').length === 17, 'preview displays all 15 data columns plus row and validation');
+  assert(![...document.querySelectorAll<HTMLButtonElement>('.csv-upload-import-note button')].some(button => button.textContent?.trim() === 'Close')
+    && !!button('Cancel'), 'premises upload keeps Cancel without the redundant footer Close button');
   assert(document.querySelector('thead th:last-child')?.textContent === 'Premises', 'Premises is immediately after Search Code');
   assert(document.querySelector('tbody tr td:last-child')?.textContent === 'Premises 0', 'premises value is preserved');
   assert(document.querySelector('dd')?.textContent === '12', 'total row count includes all products');
@@ -119,7 +121,14 @@ void (async () => {
     [...document.querySelectorAll<HTMLButtonElement>('.upload-excel-option')].find(button => button.querySelector('strong')?.textContent === title)!.click();
     await until(() => document.querySelector('.upload-excel-dialog [role=alert]')?.textContent?.includes('Upload limit reached'), `${title} quota message`);
     assert(!document.querySelector('input[type=file]') && !document.querySelector('.csv-upload-table-scroll'), `${title} hides file controls and preview at the shared outlet limit`);
-    [...document.querySelectorAll<HTMLButtonElement>('.upload-excel-dialog-actions > button')].find(button => button.textContent === 'Close')!.click(); await pause();
+    if (title === 'Upload Excel') {
+      [...document.querySelectorAll<HTMLButtonElement>('.upload-excel-dialog-actions > button')].find(button => button.textContent === 'Close')!.click();
+    } else {
+      assert(![...document.querySelectorAll<HTMLButtonElement>('.upload-excel-dialog-actions > button')].some(button => button.textContent === 'Close'),
+        'premises quota state also omits the redundant footer Close button');
+      document.querySelector<HTMLButtonElement>('.upload-excel-close-icon')!.click();
+    }
+    await pause();
   }
   assert(apiCalls === 0, 'checking either blocked upload option consumes no attempts');
   for (const token of ['refreshed-session', 'another-user-same-outlet']) {

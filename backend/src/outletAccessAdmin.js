@@ -2,9 +2,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { ProductCreationError } from './productCreation.js';
 import { verifyProfileQuickPin } from './quickPin.js';
-// Internal-team tool: add an existing outlet to the signed-in internal account ("take")
-// or to the account of a mobile number ("give"). Access is only ever ADDED to the
-// account's existing `outlets` list; nothing is removed and no other field is changed.
+// Internal-team tool to add or remove an existing outlet from the signed-in account,
+// or add one to another account. No outlet or device records are changed.
 //
 // Allowed only for an ACTIVE profile whose stored email is the internal address AND
 // whose role is admin. This is re-checked from Firestore on every request, so the
@@ -17,7 +16,8 @@ export function isOutletAccessAdmin(profile) {
 }
 const documentId = z.string().trim().min(1).max(200).refine(value => !value.includes('/') && value !== '.' && value !== '..');
 const lookupSchema = z.object({ deviceId: documentId, mobile: z.string().trim().max(30).optional() }).strict();
-const grantSchema = z.object({ outletId: documentId, target: z.union([z.literal('self'), documentId]), quickPin: z.string().regex(/^\d{4,6}$/) }).strict();
+const grantSchema = z.object({ outletId: documentId, target: z.union([z.literal('self'), documentId]), quickPin: z.string().regex(/^\d{4,6}$/).optional() }).strict();
+const removeSchema = z.object({ outletId: documentId }).strict();
 // Numbers are stored as "+91XXXXXXXXXX" or as 10 digits; match either spelling.
 export function mobileVariants(input) {
     const digits = input.replace(/\D/g, '');
@@ -64,13 +64,13 @@ export async function lookupOutletAccess(db, profileId, assigned, raw) {
     }) : [];
     return { outlets, accounts };
 }
-// The only write in this module: adds one outlet ID to one account's `outlets` list.
+// Adds one outlet ID to one account's `outlets` list.
 export async function grantOutletAccess(db, profileId, assigned, raw, log = entry => console.info('Outlet access granted', JSON.stringify(entry))) {
     if (!profileId)
         throw new ProductCreationError(401, 'Your session has expired. Please sign in again.');
     const parsed = grantSchema.safeParse(raw);
     if (!parsed.success)
-        throw new ProductCreationError(400, 'Enter the outlet, the account and your Quick PIN.');
+        throw new ProductCreationError(400, 'Enter a valid outlet and account.');
     const { outletId, quickPin } = parsed.data;
     const targetId = parsed.data.target === 'self' ? profileId : parsed.data.target;
     const callerRef = db.collection('USER_PROFILE').doc(profileId), targetRef = db.collection('USER_PROFILE').doc(targetId);
@@ -81,8 +81,8 @@ export async function grantOutletAccess(db, profileId, assigned, raw, log = entr
         const caller = callerSnapshot.data();
         if (!isOutletAccessAdmin(caller))
             throw denied();
-        // The signed-in person confirms every grant with their own Quick PIN (5 attempts, then a 5-minute wait).
-        verifyProfileQuickPin(profileId, caller, quickPin);
+        if (quickPin)
+            verifyProfileQuickPin(profileId, caller, quickPin);
         if (!outletSnapshot.exists)
             throw new ProductCreationError(404, 'No outlet exists with this ID.');
         const target = targetSnapshot.data();
@@ -99,5 +99,47 @@ export async function grantOutletAccess(db, profileId, assigned, raw, log = entr
     if (result.changed)
         log({ action: targetId === profileId ? 'take' : 'give', byProfile: profileId, toProfile: targetId, outletId, at: new Date().toISOString() });
     return { outletId, profileDocId: targetId, self: targetId === profileId, alreadyHadAccess: !result.changed };
+}
+export async function removeOutletAccess(db, profileId, assigned, raw, log = entry => console.info('Outlet access removed', JSON.stringify(entry))) {
+    if (!profileId)
+        throw new ProductCreationError(401, 'Your session has expired. Please sign in again.');
+    const parsed = removeSchema.safeParse(raw);
+    if (!parsed.success)
+        throw new ProductCreationError(400, 'Enter a valid outlet ID.');
+    const { outletId } = parsed.data;
+    const callerRef = db.collection('USER_PROFILE').doc(profileId);
+    const outletRef = db.collection('OUTLET').doc(outletId);
+    const result = await db.runTransaction(async (transaction) => {
+        const [callerSnapshot, outletSnapshot] = await transaction.getAll(callerRef, outletRef);
+        const caller = callerSnapshot.data();
+        if (!isOutletAccessAdmin(caller))
+            throw denied();
+        if (!outletSnapshot.exists)
+            throw new ProductCreationError(404, 'No outlet exists with this ID.');
+        const assignedIds = [...new Set(assigned(caller))];
+        if (!assignedIds.includes(outletId))
+            return { changed: false };
+        const remainingIds = assignedIds.filter(id => id !== outletId && !id.includes('/') && id !== '.' && id !== '..');
+        const remainingOutlets = remainingIds.length
+            ? await transaction.getAll(...remainingIds.map(id => db.collection('OUTLET').doc(id)))
+            : [];
+        if (!remainingOutlets.some(outlet => outlet.exists)) {
+            throw new ProductCreationError(409, 'At least one outlet must remain assigned so this account can sign in.');
+        }
+        const updates = {};
+        for (const field of ['outlets', 'outletList']) {
+            const value = caller[field];
+            if (Array.isArray(value) && value.includes(outletId))
+                updates[field] = value.filter(id => id !== outletId);
+        }
+        if (caller.outletId === outletId)
+            updates.outletId = FieldValue.delete();
+        if (Object.keys(updates).length)
+            transaction.update(callerRef, updates);
+        return { changed: true };
+    });
+    if (result.changed)
+        log({ action: 'remove', byProfile: profileId, outletId, at: new Date().toISOString() });
+    return { outletId, alreadyRemoved: !result.changed };
 }
 //# sourceMappingURL=outletAccessAdmin.js.map

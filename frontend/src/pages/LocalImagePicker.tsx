@@ -1,6 +1,6 @@
 import { productImageSizeLabel } from './productImageProcessing.ts';
 import { useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, LoaderCircle, Upload, X } from 'lucide-react';
+import { Crop, Image as ImageIcon, LoaderCircle, Upload, X } from 'lucide-react';
 import './LocalImagePicker.css';
 import { ProductImageCropper } from './ProductImageCropper.tsx';
 
@@ -33,6 +33,7 @@ export function LocalImagePicker({ id, label, existingImagePath, imageEndpoint, 
   const [imageFailed, setImageFailed] = useState(false);
   const [removeExisting, setRemoveExisting] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
+  const [preparingExistingCrop, setPreparingExistingCrop] = useState(false);
 
   useEffect(() => {
     if (!selected) {
@@ -109,6 +110,24 @@ export function LocalImagePicker({ id, label, existingImagePath, imageEndpoint, 
     onRemoveExisting?.(true);
   };
 
+  const cropExistingImage = async () => {
+    if (!storedPreviewUrl || preparingExistingCrop) return;
+    setPreparingExistingCrop(true);
+    setError('');
+    try {
+      const response = await fetch(storedPreviewUrl);
+      if (!response.ok) throw new Error('The saved image is no longer available.');
+      const blob = await response.blob();
+      if (!supportedTypes.has(blob.type.toLowerCase())) throw new Error('The saved image format cannot be cropped.');
+      const extension = blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/png' ? 'png' : 'webp';
+      setCropFile(new File([blob], `existing-product-image.${extension}`, { type: blob.type }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to prepare the saved image for cropping.');
+    } finally {
+      setPreparingExistingCrop(false);
+    }
+  };
+
   const currentUrl = selected ? previewUrl : removeExisting ? '' : storedPreviewUrl;
   const hasImage = !!currentUrl && !imageFailed;
   const hasSavedImage = !!existingImagePath;
@@ -127,6 +146,12 @@ export function LocalImagePicker({ id, label, existingImagePath, imageEndpoint, 
           aria-label="Choose an image file" onChange={event => { chooseFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
         <button type="button" className="btn-secondary local-image-button" disabled={disabled}
           onClick={() => input.current?.click()}><Upload size={15} />{selected || hasImage || hasSavedImage ? 'Replace Image' : 'Add Image'}</button>
+        {cropProductImage && hasSavedImage && !selected && !removeExisting && hasImage && <button type="button" className="btn-secondary local-image-button"
+          disabled={disabled || loadingExisting || preparingExistingCrop || !!busyMessage || !storedPreviewUrl}
+          onClick={() => void cropExistingImage()}>
+          {preparingExistingCrop ? <LoaderCircle className="product-image-spinner" size={15} aria-hidden="true" /> : <Crop size={15} />}
+          {preparingExistingCrop ? 'Preparing…' : 'Crop Image'}
+        </button>}
         {selected && <button type="button" className="btn-secondary local-image-button" disabled={disabled}
           onClick={clearSelection}><X size={15} />Clear Selection</button>}
         {!selected && hasSavedImage && !removeExisting && <button type="button" className="btn-secondary local-image-button" disabled={disabled}

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { grantOutletAccess, isOutletAccessAdmin, lookupOutletAccess, mobileVariants, INTERNAL_ACCESS_EMAIL } from '../src/outletAccessAdmin.js';
+import { grantOutletAccess, isOutletAccessAdmin, lookupOutletAccess, mobileVariants, removeOutletAccess, INTERNAL_ACCESS_EMAIL } from '../src/outletAccessAdmin.js';
 // Mocked records only; no live Firebase. The fake records every write so tests can
 // prove that only the target account's `outlets` list is ever touched.
-const assigned = (profile) => [...(Array.isArray(profile.outlets) ? profile.outlets : []), profile.outletId]
+const assigned = (profile) => [
+    ...(Array.isArray(profile.outlets) ? profile.outlets : []),
+    ...(Array.isArray(profile.outletList) ? profile.outletList : []),
+    profile.outletId,
+]
     .filter((value) => typeof value === 'string' && value.length > 0);
 function fixture() {
     const profiles = new Map([
@@ -59,7 +63,8 @@ test('every other account is refused for lookup and grant, and nothing is writte
     for (const caller of ['staff', 'customer-admin', 'plus', 'missing']) {
         const f = fixture();
         assert.equal(await status(lookupOutletAccess(f.db, caller, assigned, { deviceId: 'abc123', mobile: '9000000002' })), 403);
-        assert.equal(await status(grantOutletAccess(f.db, caller, assigned, { outletId: 'target', target: 'self', quickPin: '4321' })), 403);
+        assert.equal(await status(grantOutletAccess(f.db, caller, assigned, { outletId: 'target', target: 'self' })), 403);
+        assert.equal(await status(removeOutletAccess(f.db, caller, assigned, { outletId: 'home' })), 403);
         assert.deepEqual(f.writes, []);
     }
     assert.equal(await status(lookupOutletAccess(fixture().db, null, assigned, { deviceId: 'abc123' })), 401);
@@ -82,11 +87,11 @@ test('lookup finds the outlet(s) of a device ID, is read-only, and never returns
     assert.equal(await status(lookupOutletAccess(f.db, 'admin', assigned, { deviceId: '' })), 400);
     assert.equal(await status(lookupOutletAccess(f.db, 'admin', assigned, { deviceId: 'abc123', mobile: '12' })), 400);
 });
-test('take adds the outlet only to the signed-in account and needs the correct Quick PIN', async () => {
+test('take adds the outlet only to the signed-in account without requiring a Quick PIN', async () => {
     const f = fixture();
     assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'self', quickPin: '0000' }, entry => f.log.push(entry))), 422);
     assert.deepEqual(f.writes, []);
-    const result = await grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'self', quickPin: '4321' }, entry => f.log.push(entry));
+    const result = await grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'self' }, entry => f.log.push(entry));
     assert.equal(result.self, true);
     assert.equal(result.alreadyHadAccess, false);
     const written = [...f.writes];
@@ -99,16 +104,37 @@ test('take adds the outlet only to the signed-in account and needs the correct Q
 });
 test('give adds the outlet only to the chosen account; null lists, inactive accounts, repeats and unknown IDs are safe', async () => {
     const f = fixture();
-    const given = await grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'plain', quickPin: '4321' }, entry => f.log.push(entry));
+    const given = await grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'plain' }, entry => f.log.push(entry));
     assert.equal(given.alreadyHadAccess, false);
     assert.deepEqual(f.writes, [{ path: 'USER_PROFILE/plain', data: { outlets: ['target'] } }]);
     assert.equal(f.log[0].action, 'give');
     f.profiles.get('plus').outlets = ['other', 'target'];
-    assert.equal((await grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'plus', quickPin: '4321' })).alreadyHadAccess, true);
-    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'inactive', quickPin: '4321' })), 409);
-    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'no-such-outlet', target: 'plus', quickPin: '4321' })), 404);
-    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'no-such-account', quickPin: '4321' })), 404);
-    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'plus', quickPin: '4321', extra: true })), 400);
+    assert.equal((await grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'plus' })).alreadyHadAccess, true);
+    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'inactive' })), 409);
+    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'no-such-outlet', target: 'plus' })), 404);
+    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'no-such-account' })), 404);
+    assert.equal(await status(grantOutletAccess(f.db, 'admin', assigned, { outletId: 'target', target: 'plus', extra: true })), 400);
     assert.equal(f.writes.length, 1, 'Only the one successful grant wrote anything');
+});
+test('remove only clears the selected outlet from the signed-in internal account', async () => {
+    const f = fixture();
+    const admin = f.profiles.get('admin');
+    admin.outlets = ['home', 'target', 'target'];
+    admin.outletList = ['target', 'home'];
+    admin.outletId = 'target';
+    const result = await removeOutletAccess(f.db, 'admin', assigned, { outletId: 'target' }, entry => f.log.push(entry));
+    assert.deepEqual(result, { outletId: 'target', alreadyRemoved: false });
+    assert.equal(f.writes.length, 1);
+    assert.equal(f.writes[0].path, 'USER_PROFILE/admin');
+    assert.deepEqual(f.writes[0].data.outlets, ['home']);
+    assert.deepEqual(f.writes[0].data.outletList, ['home']);
+    assert.notEqual(f.writes[0].data.outletId, 'target');
+    assert.deepEqual(f.log.map(entry => entry.action), ['remove']);
+});
+test('remove is idempotent and refuses removing the last existing outlet', async () => {
+    const f = fixture();
+    assert.deepEqual(await removeOutletAccess(f.db, 'admin', assigned, { outletId: 'target' }), { outletId: 'target', alreadyRemoved: true });
+    assert.equal(await status(removeOutletAccess(f.db, 'admin', assigned, { outletId: 'home' })), 409);
+    assert.equal(f.writes.length, 0);
 });
 //# sourceMappingURL=outletAccessAdmin.test.js.map

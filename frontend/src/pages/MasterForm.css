@@ -31,6 +31,10 @@
 .master-form-section-heading:first-child { margin-top: 0; }
 .master-form-section-heading > span { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: color-mix(in srgb, var(--blue) 8%, var(--card)); color: var(--blue); font-size: 11px; font-weight: 700; }
 .master-form-section-heading h4 { margin: 0; color: var(--ink); font-size: 14px; font-weight: 650; line-height: 1.4; }
+.master-form-section-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--workspace) 16%, var(--card)); }
+.master-form-section-card .master-form-section-heading { grid-column: 1 / -1; margin: 0; padding-bottom: 10px; }
+.master-form-section-card > .form-field { min-width: 0; margin: 0; }
+.master-form-section-card > .form-field:has(> textarea) { grid-column: 1 / -1; }
 .master-form-page .form-field { gap: 9px; }
 .master-form-page .form-field label { color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.4; }
 .master-form-page .form-field :is(input:not([type=checkbox]), textarea, select) {

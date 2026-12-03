@@ -10,7 +10,7 @@
 .shift-report-page tfoot td:first-child { display: table-cell; }
 
 @page shift-summary {
-  size: A4 landscape;
+  size: A4 portrait;
   margin: 7mm;
 }
 
@@ -99,16 +99,16 @@
     vertical-align: middle !important;
   }
 
-  .shift-report-page .bill-table-card th:nth-child(1) { width: 13%; }
+  .shift-report-page .bill-table-card th:nth-child(1) { width: 12%; }
   .shift-report-page .bill-table-card th:nth-child(2) { width: 6%; }
   .shift-report-page .bill-table-card th:nth-child(3) { width: 8%; }
   .shift-report-page .bill-table-card th:nth-child(4) { width: 17%; }
-  .shift-report-page .bill-table-card th:nth-child(5) { width: 10%; }
+  .shift-report-page .bill-table-card th:nth-child(5) { width: 8%; }
   .shift-report-page .bill-table-card th:nth-child(6) { width: 10%; }
   .shift-report-page .bill-table-card th:nth-child(7) { width: 9%; }
   .shift-report-page .bill-table-card th:nth-child(8) { width: 9%; }
   .shift-report-page .bill-table-card th:nth-child(9) { width: 8%; }
-  .shift-report-page .bill-table-card th:nth-child(10) { width: 10%; }
+  .shift-report-page .bill-table-card th:nth-child(10) { width: 13%; }
 
   .shift-report-page .bill-table-card th { font-size: 6.5pt !important; }
   .shift-report-page .bill-table-card td:first-child { display: table-cell !important; }

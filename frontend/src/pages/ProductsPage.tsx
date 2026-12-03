@@ -443,11 +443,14 @@ function ProductsPageContent({ outlet, token, onSessionExpired }: ProductsPagePr
         ))}
       </nav>
       <div className="products-toolbar">
-        <label className="products-search">
+        <div className="products-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" aria-label="Search products" placeholder="Search product name, code, regional name…"
             value={search} onChange={event => setSearch(event.target.value)} />
-        </label>
+          {search && <button type="button" className="products-search-clear" aria-label="Clear product search" onClick={() => setSearch('')}>
+            <X size={15} aria-hidden="true" />
+          </button>}
+        </div>
         <article className="products-summary-card">
           <span className="products-summary-icon items"><Package size={20} aria-hidden="true" /></span>
           <div><span className="products-summary-label">Total Products</span><strong aria-live="polite">{loading || error ? '—' : categoryProducts.length}</strong></div>
@@ -458,8 +461,13 @@ function ProductsPageContent({ outlet, token, onSessionExpired }: ProductsPagePr
       </div>
       {loading || error || visibleProducts.length === 0 ? (
         <div className="products-empty" data-inline-loading={loading || (progress && !error) ? '' : undefined} role={error ? 'alert' : 'status'}>
-          {loading || (progress && !error) ? 'Loading products…' : error || (products.length ? 'No products in this category.' : 'No products found for this outlet.')}
+          {loading || (progress && !error) ? 'Loading products…' : error || (!products.length ? 'No products found for this outlet.'
+            : !categoryProducts.length ? 'No products in this category.' : 'No products match your search.')}
           {error && <button type="button" className="products-refresh" onClick={() => setReloadKey(value => value + 1)}>Retry</button>}
+          {!loading && !error && visibleProducts.length === 0 && (search || selectedCategory !== null) &&
+            <button type="button" className="products-refresh" onClick={() => { setSearch(''); setSelectedCategory(null); }}>
+              Clear search and category filters
+            </button>}
         </div>
       ) : (
         <div className="products-table-card" role="region" aria-label="Product list" tabIndex={0}>

@@ -10,8 +10,8 @@ import { ProductImageCropper } from './ProductImageCropper.tsx';
 import { ProductCategoryPicker, type PickerCategory } from './ProductCategoryPicker.tsx';
 import { decodeProductImage, processProductImage } from './productImageProcessing.ts';
 import { assignProductImage } from './productImageAssignmentApi.ts';
-import { conflictingProducts, imageCandidates, imageTarget, MAX_BATCH_IMAGES, needsReplacement, normalizedImageName,
-  readImageZip, runImageWorkers, type ImageProduct, type ImageResult, type ImageTarget } from './productImageBatch.ts';
+import { conflictingProducts, imageTarget, MAX_BATCH_IMAGES, needsReplacement, normalizedImageName, readImageZip, resolveImageMatch,
+  runImageWorkers, type ImageProduct, type ImageResult, type ImageTarget } from './productImageBatch.ts';
 import './ProductImageBatch.css';
 import './CategoryPage.css';
 
@@ -69,12 +69,13 @@ export function ProductImageBatch({ mode, products, categories = [], outletId, t
       const counts = new Map<string, number>();
       files.forEach(item => { const name = normalizedImageName(item.name); counts.set(name, (counts.get(name) ?? 0) + 1); });
       const prepared: Row[] = files.map(original => {
-        const candidates = imageCandidates(original.name, products);
+        const match = resolveImageMatch(original.name, products);
         const duplicate = counts.get(normalizedImageName(original.name))! > 1;
         return { id: createRequestId(), original, processed: null, included: true,
-          targets: !duplicate && candidates.length === 1 ? [candidates[0]!.documentId] : [], confirmed: [], status: 'preparing', error: '',
+          targets: !duplicate && match.product ? [match.product.documentId] : [], confirmed: [], status: 'preparing', error: '',
           warning: duplicate ? 'Duplicate filename: choose a product manually or exclude this image.'
-            : candidates.length > 1 ? 'Ambiguous name: choose a product explicitly.' : candidates.length === 0 ? 'No exact match: choose products manually.' : '',
+            : match.ambiguous ? 'Ambiguous match: choose a product explicitly.'
+              : !match.product ? 'No exact match: choose products manually.' : '',
           requestId: createRequestId(), results: [] };
       });
       setRows(prepared);

@@ -44,6 +44,7 @@ export function GoodsReceivedPage({ outlet, token, onSessionExpired, onCancel, i
   const [confirming, setConfirming] = useState(false);
   const busy = useRef(false);
   const pending = useRef<GoodsReceiptPayload | null>(null);
+  const errorMessage = useRef<HTMLParagraphElement>(null);
   const base = `/api/outlets/${encodeURIComponent(outlet.id)}`;
   const locked = saving || uncertain;
   const [stockError, setStockError] = useState('');
@@ -161,6 +162,12 @@ export function GoodsReceivedPage({ outlet, token, onSessionExpired, onCancel, i
     if (!identity) { setError('Reload receipts before saving.'); return; }
     setError(''); setConfirming(true);
   };
+  // The sticky footer keeps Save reachable from anywhere in a long list, so bring a
+  // validation message (rendered at the end of the card) into view. Validation is unchanged.
+  const reviewAndRevealError = () => {
+    review();
+    requestAnimationFrame(() => errorMessage.current?.scrollIntoView({ block: 'nearest' }));
+  };
 
   const save = async () => {
     if (busy.current) return;
@@ -230,12 +237,12 @@ export function GoodsReceivedPage({ outlet, token, onSessionExpired, onCancel, i
         {!visibleProducts.length && <tr><td colSpan={8}><div className="stock-empty"><Package aria-hidden="true" /><strong>{selectedOnly && !rows.length ? 'No products selected yet' : products.length ? 'No products match your filters' : 'No stockable products yet'}</strong><span>{selectedOnly && !rows.length ? 'Turn off Selected only to choose products for this receipt.' : products.length ? 'Try another name, barcode, code or category.' : 'Mark products as Stockable in Products to get started.'}</span></div></td></tr>}
         </tbody>
       </table></div>
-      {error && <p role="alert" className="stock-error goods-entry-message">{error}</p>}
+      {error && <p ref={errorMessage} role="alert" className="stock-error goods-entry-message">{error}</p>}
       {notice && <SuccessPopup message={notice} onDismiss={() => setNotice('')} />}
       <footer className="goods-entry-footer goods-actions">
         <div className="goods-receipt-total" aria-live="polite"><strong>Total: {receiptTotal}</strong><small>{rows.length} selected {rows.length === 1 ? 'product' : 'products'} · includes all selections</small></div>
         <button type="button" className="devices-refresh" onClick={onCancel}>Cancel</button>
-        <button type="button" className="stock-primary" onClick={review}>Save</button>
+        <button type="button" className="stock-primary" onClick={reviewAndRevealError}>Save</button>
       </footer>
     </section>
     </fieldset>

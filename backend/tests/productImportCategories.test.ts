@@ -87,11 +87,11 @@ test('existing categories use their actual arbitrary IDs; multiple rows reuse on
   assert.equal(f.records.get('OUTLET/outlet/CATEGORY/existing-id')!.custom,'keep');
   const missing = fixture(); const shared = await missing.upload(csv([row,two])); assert.equal(shared.categoriesCreated,1); assert.equal(shared.created,2);
 });
-test('spreadsheet category numbers are ignored; new names receive sequential numbers in first appearance order', async () => {
+test('blank Category Nos resolve by name; new categories receive sequential numbers in first appearance order', async () => {
   const f = fixture();
   f.records.set('OUTLET/outlet/CATEGORY/existing-id', { id:'existing-id', name:'Existing', categoryNo:7, custom:'keep' });
   const rows = ['Food','Drinks',' food ','Existing'].map((name,index) => {
-    const cells = [...row]; cells[0] = `Product ${index}`; cells[6] = name; cells[7] = index === 2 ? '99' : '1'; cells[10] = 'Number'; return cells;
+    const cells = [...row]; cells[0] = `Product ${index}`; cells[6] = name; cells[7] = ''; cells[10] = 'Number'; return cells;
   });
   const preview = await checkAuthorizedProductImport('user','outlet',csv(rows),f.deps);
   assert.equal(preview.status,200); assert.equal(f.events.length,0);

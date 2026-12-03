@@ -142,7 +142,11 @@ button { font: inherit; }
 
 .plan-card {
   margin: auto 6px 12px;
-  padding: 11px 12px;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 13px 12px;
   border: 1px solid #d8def0;
   border-top: 3px solid #4263ff;
   border-radius: 8px;
@@ -150,11 +154,12 @@ button { font: inherit; }
 }
 
 .plan-card > small { color: #64748b; font-size: 9px; }
-.plan-card div { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+.plan-card div { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 18px; }
 .plan-card div strong { color: #23314c; font-size: 12px; }
-.plan-card div span { padding: 2px 6px; border-radius: 999px; background: #dcf7e6; color: #13883d; font-size: 8px; }
-.plan-card p { margin: 8px 0; color: #758196; font-size: 9px; }
-.plan-card button { width: 100%; padding: 6px; border: 1px solid #9cb0ff; border-radius: 5px; background: #fff; color: #365df5; font-size: 10px; font-weight: 700; cursor: pointer; }
+.plan-card div span { padding: 2px 6px; border-radius: 999px; background: #dcf7e6; color: #13883d; font-size: 9px; font-weight: 600; }
+.plan-card p { display: flex; align-items: center; gap: 5px; margin: 8px 0; color: var(--muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-card p svg { flex-shrink: 0; width: 12px; height: 12px; }
+.plan-card button { width: 100%; min-height: 30px; padding: 6px; border: 1px solid #9cb0ff; border-radius: 5px; background: #fff; color: #365df5; font-size: 10px; font-weight: 700; cursor: pointer; }
 
 .dashboard-stage { min-width: 0; flex: 1; }
 
@@ -276,9 +281,9 @@ button { font: inherit; }
 
 .kpi-card {
   position: relative;
-  min-height: 128px;
+  min-height: 96px;
   overflow: hidden;
-  padding: 19px;
+  padding: 16px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--navy);
   border-radius: 11px;
@@ -304,6 +309,8 @@ button { font: inherit; }
 .green .sparkline { color: var(--green); }
 .muted .sparkline { color: var(--amber); }
 .sparkline-line { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+/* The sparkline path is static, not real sales data; hide it so it cannot be read as a trend. */
+.kpi-card > .sparkline, .payment-tile > .sparkline { display: none; }
 
 .payment-section, .detail-panel {
   border: 1px solid var(--line);
@@ -781,4 +788,14 @@ button { font: inherit; }
   .help-card > span { min-width: 0; gap: 3px; overflow-wrap: anywhere; }
   .help-card strong { font-size: 13px; }
   .help-card small { font-size: 11px; line-height: 1.4; color: var(--muted); }
+}
+
+/* Desktop sidebar spacing only (the exact complement of the drawer breakpoint). Tablet and phone
+   drawers keep their existing spacing and 44px touch targets. Hover keeps its colors, without the
+   sideways nudge. */
+@media screen and (min-width: 1025px), screen and (min-width: 821px) and (min-height: 601px) {
+  .nav-group { margin-bottom: 4px; }
+  .nav-group-title { min-height: 32px; }
+  .nav-group-items button { min-height: 32px; padding: 6px 12px 6px 36px; }
+  .nav-group-items button:hover { transform: none; }
 }

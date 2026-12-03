@@ -32,6 +32,7 @@ let usageStarts = 0, usageStops = 0;
 const categories = [{ id: 'c1', name: 'Drinks' }];
 window.fetch = async (url, init) => {
   const path = String(url);
+  if (path.startsWith('blob:')) return localFetch(url, init);
   assert(new Headers(init?.headers).get('Authorization') === 'Bearer token', 'Every API request is authenticated');
   if (/\/usage\/(start|heartbeat|stop)$/.test(path)) {
     const body = JSON.parse(String(init?.body || '{}'));
@@ -118,6 +119,20 @@ void (async () => {
   passed.push('Filename-only product displays a Web POS thumbnail');
   document.querySelector<HTMLButtonElement>('[aria-label="Edit product"]')!.click();
   await waitFor(() => decoded('img[alt="Existing image preview"]'), 'filename-only edit preview');
+  button('Crop Image').click();
+  await waitFor(() => document.querySelector('.product-crop-dialog canvas') && !button('Save').disabled, 'existing image cropper');
+  assert(uploads === 0 && product.fields.image === '1000014014.png', 'Opening the existing image cropper does not upload or replace the saved image');
+  document.querySelector<HTMLButtonElement>('.product-crop-actions button')!.click();
+  await waitFor(() => !document.querySelector('.product-crop-dialog') && button('Crop Image'), 'existing image crop cancelled');
+  button('Crop Image').click();
+  await waitFor(() => document.querySelector('.product-crop-dialog canvas') && !button('Save').disabled, 'existing image cropper reopened');
+  [...document.querySelectorAll<HTMLButtonElement>('.product-crop-ratio button')].find(item => item.textContent === 'Square crop')!.click();
+  button('Save').click();
+  await waitFor(() => button('Clear Selection') && decoded('img[alt="Selected image preview"]'), 'cropped existing image staged');
+  assert(uploads === 0 && product.fields.image === '1000014014.png', 'Cropping stages a replacement without uploading or changing the saved image');
+  button('Clear Selection').click();
+  await waitFor(() => button('Crop Image') && decoded('img[alt="Existing image preview"]'), 'existing image restored after clearing staged crop');
+  passed.push('Existing product images can be cropped, cancelled or cleared without saving until the form is submitted');
   const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
   const selection = new DataTransfer(); selection.items.add(new File([imageBytes], 'selected.png', { type: 'image/png' }));
   picker.files = selection.files; picker.dispatchEvent(new Event('change', { bubbles: true }));

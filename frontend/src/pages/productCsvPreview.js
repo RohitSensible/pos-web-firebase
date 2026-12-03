@@ -238,7 +238,9 @@ export function parseProductCsv(source, mode = 'standard') {
                 const value = cells[columnIndex]?.trim() ?? '';
                 const column = PRODUCT_COLUMNS[columnIndex];
                 if (!value) {
-                    if (mode === 'premises')
+                    if (columnIndex === 7)
+                        row.warnings.push({ column, message: 'Blank Category No; the category will be resolved by name and numbered automatically if new.' });
+                    else if (mode === 'premises')
                         row.errors.push({ column, message: 'A numeric value is required.' });
                     else
                         row.warnings.push({ column, message: 'Blank numeric cell; its required-value rule is not confirmed.' });

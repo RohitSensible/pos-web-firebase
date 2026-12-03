@@ -173,7 +173,7 @@ export const GstReportPage = ({ outlet, token, onSessionExpired, reportName = 'G
   return (
     <section className="bill-report-page product-report-page gst-report-page">
       <div className="bill-report-heading">
-        <div><strong className="report-print-shop-name">{outlet.name}</strong><span>REPORTS</span><PageHeading>GST Report</PageHeading><p>Review tax totals by bill.</p></div>
+        <div><strong className="report-print-shop-name">{outlet.name}</strong><span>REPORTS</span><PageHeading>GST Report</PageHeading><p>Review tax totals by bill.</p><p className="report-gst-number">GST No.: <strong>{outlet.gstNo?.trim() || 'Not added'}</strong></p></div>
         <div className="bill-report-actions">
           <button type="button" onClick={exportExcel} disabled={!canOutput || exporting}><Download /> Export Excel</button>
           <button type="button" disabled={!canOutput} onClick={() => { if (canOutput) window.print(); }}><Printer /> Print / PDF</button>

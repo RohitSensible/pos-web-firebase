@@ -215,12 +215,17 @@ export function PremisesPage({ outlet, token, onSessionExpired, onClose }: {
             </div>}
           </div></div></div>
       {notice && <SuccessPopup message={notice} onDismiss={() => setNotice('')} />}
-      <div className="category-toolbar"><label className="toolbar-search-box"><span className="search-input-icon"><Search size={16} /></span>
-        <input className="search-input" type="search" aria-label="Search premises" placeholder="Search premises name, code, type…" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <div className="category-toolbar"><div className="toolbar-search-box"><span className="search-input-icon"><Search size={16} /></span>
+        <input className={`search-input${search ? ' with-clear' : ''}`} type="search" aria-label="Search premises" placeholder="Search premises name, code, type…" value={search} onChange={event => setSearch(event.target.value)} />
+        {search && <button type="button" className="category-search-clear" aria-label="Clear premises search" onClick={() => setSearch('')}><X size={15} aria-hidden="true" /></button>}
+      </div>
         {!phoneHeader && totalPremises}</div>
       {error ? <p role="alert" className="category-form-error">{error}<button type="button" className="btn-secondary" onClick={() => setReload(value => value + 1)}>Retry</button></p>
         : !data ? <p role="status" data-inline-loading>Loading premises…</p>
-        : !visible.length ? <div className="premises-empty">{search ? 'No premises match your search.' : 'No premises created yet.'}</div>
+        : !visible.length ? <div className="premises-empty">{search ? <>
+          <strong>No premises match your search.</strong><p>Try a different name, code, or type.</p>
+          <button type="button" className="btn-secondary" onClick={() => setSearch('')}>Clear search</button>
+        </> : 'No premises created yet.'}</div>
         : <div className="premises-list master-row-list">{visible.map(row => {
           const name = text(row.fields.name), unit = row.fields.type === 'Room' ? 'Rooms' : row.fields.type === 'Bill' ? 'Bills' : 'Tables';
           return <div className="master-row" key={row.documentId}>

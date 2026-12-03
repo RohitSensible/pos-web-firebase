@@ -24,9 +24,12 @@ export function validateProductImport(source, categories, taxes = [], mode = 'st
     preview.rows.forEach((row, index) => {
         const c = row.cells.map(cell => cell.trim());
         const errors = rows[index].errors;
-        for (const column of [2, 3, 4, 5, 7, 8, 11]) {
+        for (const column of [2, 3, 4, 5, 8, 11]) {
             if (!c[column]?.trim() || !Number.isFinite(Number(c[column])))
                 errors.push({ column: preview.headers[column], message: 'A finite numeric value is required to construct the product.' });
+        }
+        if (c[7] && !Number.isFinite(Number(c[7]))) {
+            errors.push({ column: 'Category No', message: 'Enter a finite category number or leave it blank to resolve by Category Name.' });
         }
         if (Number(c[2]) !== Number(c[3]))
             errors.push({ column: 'Price 1', message: 'Price 1 must equal Default Price for the supplied single-entry priceTable. A separate Price 1 mapping has not been supplied.' });
@@ -38,10 +41,11 @@ export function validateProductImport(source, categories, taxes = [], mode = 'st
             errors.push({ column: 'Weightable', message: 'Weightable must be yes or no.' });
         const matches = categories.filter(category => categoryNameKey(category.name) === categoryNameKey(c[6] ?? ''));
         if (matches.length !== 1) {
-            const numbered = categories.filter(category => category.categoryNo === Number(c[7]));
+            const numbered = c[7] ? categories.filter(category => category.categoryNo === Number(c[7])) : [];
             const message = numbered.length === 1
                 ? `Category No ${c[7]} is named ${JSON.stringify(numbered[0].name)}, but the file says ${JSON.stringify(c[6])}. Use the existing category name in the file.`
-                : 'Name and number must identify exactly one existing category in this outlet.';
+                : !c[7] ? 'Category Name must identify exactly one category when Category No is blank.'
+                    : 'Name and number must identify exactly one existing category in this outlet.';
             errors.push({ column: 'Category Name / Category No', message });
         }
         const tax = taxes.filter(tax => tax.type === 0 && tax.percent === Number(c[8]));

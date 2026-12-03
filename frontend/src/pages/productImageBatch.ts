@@ -2,6 +2,8 @@ import { productImageReference } from './imageApi.ts';
 import type JSZip from 'jszip';
 
 export interface ImageProduct { documentId: string; fields: Record<string, unknown> }
+export type ImageMatchMethod = 'name' | 'code';
+export interface ImageMatch { product: ImageProduct | null; matchedBy: ImageMatchMethod | null; ambiguous: boolean }
 export interface ImageTarget { documentId: string; expectedImage: string | null; expectedImagePath: string | null; replaceExisting: boolean }
 export interface ImageResult { documentId: string; status: 'saved' | 'unchanged' | 'failed'; message: string }
 export const MAX_BATCH_IMAGES = 50;
@@ -15,16 +17,30 @@ const nameText = (value: string) => value.normalize('NFKC').replace(/\p{Cf}/gu, 
 export function normalizedImageName(name: string): string {
   return nameText(nameText(name).replace(/\.(?:jpe?g|png|webp)$/i, '')).toLowerCase();
 }
-// Upper and lower case are the same name. When several products differ only in
-// case, the one written exactly like the file wins; otherwise the user chooses.
 export function imageCandidates(name: string, products: ImageProduct[]): ImageProduct[] {
   const normalized = normalizedImageName(name);
-  const matches = products.filter(product => typeof product.fields.name === 'string'
-    && nameText(product.fields.name).toLowerCase() === normalized);
-  if (matches.length < 2) return matches;
-  const exact = nameText(nameText(name).replace(/\.(?:jpe?g|png|webp)$/i, ''));
-  const sameCase = matches.filter(product => nameText(product.fields.name as string) === exact);
-  return sameCase.length === 1 ? sameCase : matches;
+  return [...new Map(products.filter(product => typeof product.fields.name === 'string'
+    && nameText(product.fields.name).toLowerCase() === normalized).map(product => [product.documentId, product])).values()];
+}
+function imageCodeCandidates(name: string, products: ImageProduct[]): ImageProduct[] {
+  const normalized = normalizedImageName(name);
+  return [...new Map(products.filter(product => {
+    const code = product.fields.code;
+    if (typeof code !== 'string' && (typeof code !== 'number' || !Number.isFinite(code))) return false;
+    return nameText(String(code)).toLowerCase() === normalized;
+  }).map(product => [product.documentId, product])).values()];
+}
+export function resolveImageMatch(name: string, products: ImageProduct[]): ImageMatch {
+  const names = imageCandidates(name, products);
+  const codes = imageCodeCandidates(name, products);
+  const candidates = new Map([...names, ...codes].map(product => [product.documentId, product]));
+  if (candidates.size > 1) return { product: null, matchedBy: null, ambiguous: true };
+  const product = candidates.values().next().value ?? null;
+  return {
+    product,
+    matchedBy: product ? names.some(candidate => candidate.documentId === product.documentId) ? 'name' : 'code' : null,
+    ambiguous: false,
+  };
 }
 export function imageTarget(product: ImageProduct, replaceExisting = false): ImageTarget {
   const saved = (value: unknown) => typeof value === 'string' && value ? value : null;

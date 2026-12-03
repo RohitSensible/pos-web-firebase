@@ -28,18 +28,29 @@
 /* Stock movement workspace; shared receipt forms keep their own layout. */
 .stock-movement-page .devices-heading p { margin-bottom: 0; }
 .stock-movement-page .stock-workspace { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 3px 14px rgb(15 23 42 / 3%); }
-.stock-movement-page .stock-workspace-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 24px; }
-.stock-movement-page .stock-workspace-heading h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
-.stock-movement-page .stock-workspace-heading p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.stock-movement-page .stock-entry-toolbar { margin: 0 24px 22px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--workspace) 55%, var(--card)); }
-.stock-movement-page .stock-entry-toolbar label { position: relative; flex: 0 1 420px; color: var(--ink); font-size: 12px; font-weight: 500; }
+.stock-movement-page .stock-workspace-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; }
+.stock-movement-page .stock-workspace-heading h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
+.stock-movement-page .stock-workspace-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.stock-movement-page > p[role=status] { margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.stock-movement-page .stock-entry-toolbar {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100% - 36px);
+  margin: 0 18px 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--workspace) 55%, var(--card));
+}
+.stock-movement-page .stock-entry-toolbar label { position: relative; flex: 0 1 320px; min-width: 0; gap: 6px; color: var(--ink); font-size: 12px; font-weight: 500; }
+.stock-movement-page .stock-entry-toolbar > label:nth-child(2) { flex-basis: 260px; }
 .stock-movement-page .stock-label-hint { position: absolute; top: 0; right: 0; color: var(--muted); font-size: 11px; font-weight: 400; }
-.stock-movement-page .stock-entry-toolbar :is(select, input) { font-size: 13px; font-weight: 400; min-height: 44px; }
-.stock-movement-page .stock-entry-toolbar > button { min-height: 44px; }
+.stock-movement-page .stock-entry-toolbar :is(select, input) { padding: 8px 10px; font-size: 13px; font-weight: 400; min-height: 40px; }
+.stock-movement-page .stock-entry-toolbar > button { box-sizing: border-box; min-height: 40px; padding: 8px 12px; font-size: 12px; white-space: nowrap; }
 .stock-movement-page .stock-entry-table { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .stock-movement-page .stock-entry-table table { min-width: 640px; }
-.stock-movement-page .stock-entry-table th { padding: 14px 24px; font-size: 11px; }
-.stock-movement-page .stock-entry-table td { padding: 18px 24px; vertical-align: middle; }
+.stock-movement-page .stock-entry-table th { padding: 10px 16px; font-size: 11px; }
+.stock-movement-page .stock-entry-table td { padding: 13px 16px; vertical-align: middle; }
 .stock-movement-page .stock-entry-table td:last-child, .stock-movement-page .stock-entry-table th:last-child { width: 62px; text-align: right; }
 .stock-movement-page .stock-product-code { display: inline-block; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--workspace); font-size: 11px; color: var(--muted); }
 .stock-movement-page .stock-product-name { font-size: 13px; font-weight: 600; }
@@ -49,29 +60,38 @@
 .stock-movement-page input[aria-invalid=true] { border-color: var(--red); }
 .stock-movement-page .stock-entry-table td:last-child button { padding: 9px; background: transparent; color: var(--muted); border-color: transparent; }
 .stock-movement-page .stock-entry-table td:last-child button:hover:not(:disabled) { background: color-mix(in srgb, var(--red) 7%, var(--card)); color: var(--red); }
-.stock-movement-page .stock-empty { min-height: 245px; align-content: center; gap: 10px; padding: 20px; }
-.stock-movement-page .stock-empty-icon { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 6px; border: 1px solid color-mix(in srgb, var(--blue) 15%, var(--line)); border-radius: 16px; background: color-mix(in srgb, var(--blue) 5%, var(--card)); color: var(--blue); }
-.stock-movement-page .stock-empty-icon svg { width: 27px; height: 27px; stroke-width: 1.5; }
+.stock-movement-page .stock-empty { min-height: 165px; align-content: center; gap: 7px; padding: 12px; }
+.stock-movement-page .stock-empty-icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 2px; border: 1px solid color-mix(in srgb, var(--blue) 15%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--blue) 5%, var(--card)); color: var(--blue); }
+.stock-movement-page .stock-empty-icon svg { width: 22px; height: 22px; stroke-width: 1.5; }
 .stock-movement-page .stock-empty strong { color: var(--ink); font-size: 15px; font-weight: 600; }
 .stock-movement-page .stock-empty p { margin: 0; font-size: 13px; line-height: 1.5; }
 .stock-movement-page .stock-empty > span { font-size: 11px; }
-.stock-movement-page .stock-entry-footer { justify-content: flex-end; padding: 20px 24px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--workspace) 30%, var(--card)); }
-.stock-movement-page .stock-primary { min-height: 44px; font-size: 13px; }
+.stock-movement-page .stock-entry-footer { justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--workspace) 30%, var(--card)); }
+.stock-movement-page .stock-entry-footer .stock-primary { min-height: 40px; padding: 8px 18px; font-size: 13px; }
 .stock-movement-page .stock-primary:hover:not(:disabled) { filter: brightness(.96); }
 .stock-movement-page .stock-save-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin: -4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .stock-movement-page .stock-save-note svg { flex-shrink: 0; width: 15px; height: 15px; }
 @media (max-width: 680px) {
-  .stock-movement-page .stock-workspace-heading { align-items: flex-start; padding: 18px 16px; }
+  .stock-movement-page .devices-heading h1 { font-size: 21px; }
+  .stock-movement-page .stock-workspace-heading { align-items: flex-start; padding: 14px; }
   .stock-movement-page .stock-workspace-heading p { max-width: 200px; }
-  .stock-movement-page .stock-entry-toolbar { margin: 0 16px 18px; padding: 14px; gap: 14px; }
+  .stock-movement-page .stock-entry-toolbar { margin: 0 14px 14px; padding: 12px; gap: 10px; }
   .stock-movement-page .stock-entry-toolbar label { flex-basis: 100%; }
-  .stock-movement-page .stock-entry-toolbar > button { width: 100%; }
-  .stock-movement-page .stock-entry-table :is(th, td) { padding: 14px 16px; }
+  .stock-movement-page .stock-entry-toolbar :is(select, input) { min-height: 44px; padding: 10px 12px; font-size: 16px; }
+  .stock-movement-page .stock-entry-toolbar > button { width: 100%; min-height: 44px; }
+  .stock-movement-page .stock-entry-table :is(th, td) { padding: 12px; }
   .stock-movement-page .stock-entry-table:has(.stock-empty) table { min-width: 0; }
   .stock-movement-page .stock-entry-table:has(.stock-empty) thead { display: none; }
-  .stock-movement-page .stock-empty { min-height: 230px; padding-inline: 0; }
-  .stock-movement-page .stock-entry-footer { padding: 18px 16px; }
+  .stock-movement-page .stock-empty { min-height: 155px; padding: 8px 0; }
+  .stock-movement-page .stock-entry-footer { padding: 12px 14px; }
+  .stock-movement-page .stock-entry-footer .stock-primary { box-sizing: border-box; min-height: 44px; }
   .stock-movement-page .stock-save-note { align-items: flex-start; padding-inline: 12px; }
+}
+@media (min-width: 821px) {
+  .stock-movement-page .stock-entry-toolbar { align-items: end; }
+}
+@media (max-width: 820px) {
+  .stock-movement-page .stock-entry-toolbar { width: auto; max-width: none; }
 }
 @media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
   .stock-movement-page > .devices-heading > .stock-mode-back { display: none; }
@@ -96,3 +116,47 @@
   .stock-movement-page .stock-entry-table td[data-inventory-remove] > button::after { content: 'Remove'; }
   .stock-movement-page .stock-entry-table tr:has(td[colspan]) { display: block; padding: 0; border: 0; }
 }
+
+.stock-movement-page { gap: 14px; }
+.stock-movement-page .devices-heading { gap: 12px; }
+.stock-movement-page .devices-heading h1 { gap: 8px; margin: 4px 0 2px; font-size: 23px; }
+.stock-movement-page .devices-heading p { margin: 0; font-size: 12px; line-height: 1.4; }
+.stock-movement-page .stock-choice-grid { gap: 16px; }
+.stock-movement-page .stock-choice-card {
+  min-width: 0;
+  min-height: 250px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 22px;
+}
+.stock-movement-page .stock-choice-card > svg { width: 32px; height: 32px; }
+.stock-movement-page .stock-choice-card h2 { font-size: 20px; }
+.stock-movement-page .stock-choice-card p {
+  flex: 1;
+  max-width: 340px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.stock-movement-page .stock-choice-card .stock-primary {
+  min-height: 40px;
+  margin-top: auto;
+  padding: 8px 18px;
+}
+@media (max-width: 820px) {
+  .stock-movement-page { gap: 12px; }
+  .stock-movement-page .stock-choice-grid { gap: 14px; }
+  .stock-movement-page .stock-choice-card { min-height: 230px; padding: 20px; }
+}
+@media (max-width: 680px) {
+  .stock-movement-page .stock-choice-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .stock-movement-page .stock-choice-card { min-height: 210px; padding: 20px; }
+  .stock-movement-page .stock-choice-card .stock-primary { min-height: 44px; }
+}
+
+/* Keep Add/Remove Stock visible while long entry lists scroll (all widths). `clip` keeps the
+   rounded workspace edge without creating a scroll container, so the footer sticks to the page. */
+.stock-movement-page .stock-workspace { overflow: clip; }
+.stock-movement-page .stock-entry-footer { position: sticky; bottom: 0; z-index: 5; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+/* 128px also keeps the row message that appears under a focused field above the footer. */
+.stock-movement-page .stock-entry-table :is(input, select, textarea, button) { scroll-margin-bottom: 128px; }

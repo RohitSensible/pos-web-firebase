@@ -1,63 +1,72 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
 .outlet-selection-page { min-height: 100vh; color: #15334b; background: radial-gradient(circle at 8% 4%, rgba(248, 205, 207, .55), transparent 25%), #f5f7fa; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-.outlet-selection-header { height: 84px; display: flex; align-items: center; gap: 20px; padding: 0 max(24px, calc((100vw - 1180px) / 2)); border-bottom: 1px solid #dfe4ea; background: rgba(255,255,255,.9); }
+.outlet-selection-header { height: 84px; display: flex; align-items: center; gap: 20px; padding: 0 max(24px, calc((100vw - 1100px) / 2)); border-bottom: 1px solid #dfe4ea; background: rgba(255,255,255,.9); }
 .outlet-selection-header > div { margin-left: auto; display: grid; text-align: right; }
 .outlet-selection-header > div span { color: #7b8ca0; font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .outlet-selection-header > div strong { font-size: 13px; }
 .outlet-selection-header > button, .outlet-state-card button { display: inline-flex; align-items: center; gap: 7px; padding: 10px 14px; border: 1px solid #d8dee5; border-radius: 9px; color: #405c74; background: #fff; font-weight: 700; cursor: pointer; }
 .outlet-selection-header button svg, .outlet-state-card button svg { width: 16px; height: 16px; }
-.outlet-selection-content { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 60px 0 80px; }
+.outlet-selection-content { width: min(1100px, calc(100% - 40px)); margin: 0 auto; padding: 42px 0 64px; }
 .outlet-selection-title > span { color: #ed3036; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
-.outlet-selection-title h1 { margin: 9px 0 8px; font-size: clamp(32px, 4vw, 48px); letter-spacing: -.045em; }
-.outlet-selection-title p { color: #647a90; font-size: 14px; }
+.outlet-selection-title h1 { margin: 8px 0 6px; font-size: clamp(30px, 3.2vw, 40px); letter-spacing: -.04em; }
+.outlet-selection-title p { color: #647a90; font-size: 13px; }
 .outlet-selection-title .outlet-mobile-copy { display: none; }
-.outlet-search-wrap { height: 50px; margin-top: 30px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid #d6dde5; border-radius: 12px; background: #fff; box-shadow: 0 8px 20px rgba(32,54,74,.05); }
+.outlet-search-wrap { height: 44px; margin-top: 22px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid #d6dde5; border-radius: 10px; background: #fff; box-shadow: 0 2px 8px rgba(32,54,74,.04); }
 .outlet-search-wrap:focus-within { border-color: #ef777b; box-shadow: 0 0 0 3px rgba(237,48,54,.08); }
 .outlet-search-wrap > svg { width: 18px; height: 18px; flex: 0 0 auto; color: #788da1; }
 .outlet-search-wrap input { min-width: 0; flex: 1; height: 100%; border: 0; outline: 0; color: #27445b; background: transparent; font: inherit; font-size: 12px; }
 .outlet-search-wrap input::-webkit-search-cancel-button { display: none; }
 .outlet-search-wrap button { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; color: #75889a; background: #f0f3f6; cursor: pointer; }
 .outlet-search-wrap button svg { width: 14px; height: 14px; }
-.outlet-search-wrap > span { padding-left: 11px; border-left: 1px solid #e3e7eb; color: #8495a5; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.outlet-search-wrap > span { padding-left: 11px; border-left: 1px solid var(--line, #e3e7eb); color: var(--muted, #8495a5); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .outlet-selection-page button:focus-visible { outline: 3px solid #15334b; outline-offset: 3px; }
-.outlet-card-grid { margin-top: 36px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.outlet-card { padding: 18px; border: 1px solid #dce2e8; border-radius: 18px; background: #fff; box-shadow: 0 13px 30px rgba(32,54,74,.08); }
-.outlet-card.inactive { opacity: .68; }
-.outlet-card-heading { min-width: 0; display: flex; align-items: center; gap: 13px; }
-.outlet-icon { width: 45px; height: 45px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 12px; color: #fff; background: #ed3036; }
+/* Keep the outlet grid to two cards per row on desktop; media rules stack cards on phones. */
+.outlet-card-grid { margin-top: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.outlet-card { display: flex; flex-direction: column; min-width: 0; padding: 16px; border: 1px solid var(--line, #dce2e8); border-radius: 14px; background: var(--card, #fff); box-shadow: 0 2px 8px rgba(32,54,74,.05); transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.outlet-card:hover { border-color: color-mix(in srgb, var(--blue, #3567f0) 24%, var(--line, #dce2e8)); box-shadow: 0 5px 14px rgba(32,54,74,.08); transform: translateY(-1px); }
+.outlet-card-heading { min-width: 0; display: flex; align-items: center; gap: 11px; }
+.outlet-icon { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 11px; color: #fff; background: #ed3036; }
 .outlet-icon svg { width: 21px; }
 .outlet-card-heading > div { min-width: 0; }
-.outlet-card-heading h2 { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.outlet-card-heading h2 { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .outlet-card-heading p { margin-top: 4px; display: flex; align-items: center; gap: 4px; color: #718498; font-size: 11px; }
 .outlet-card-heading p svg { width: 12px; height: 12px; }
-.primary-badge { margin-left: auto; padding: 5px 8px; border-radius: 999px; color: #16754c; background: #e7f8f0; font-size: 9px; font-weight: 800; text-transform: uppercase; }
-.outlet-card dl { margin: 14px 0 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+/* Keep branch and renewal together on one row when there is room. */
+.outlet-card-heading .outlet-card-meta { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 4px; }
+.outlet-card-meta > span { min-width: 0; display: inline-flex; align-items: center; gap: 4px; }
+.outlet-card-meta > span:last-child { white-space: nowrap; }
+.outlet-card-meta svg { flex-shrink: 0; }
+.primary-badge { margin-left: auto; padding: 5px 8px; border-radius: 999px; color: color-mix(in srgb, var(--green, #26a815) 70%, var(--ink, #17191c)); background: color-mix(in srgb, var(--green, #26a815) 10%, var(--card, #fff)); font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.outlet-card dl { margin: 12px 0 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
 .outlet-card dl div { min-width: 0; }
 .outlet-card dt { display: flex; align-items: center; gap: 4px; color: #8696a7; font-size: 9px; font-weight: 800; text-transform: uppercase; }
 .outlet-card dt svg { width: 11px; height: 11px; }
-.outlet-card dd { margin-top: 4px; overflow: hidden; color: #344f66; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.outlet-card dd { margin-top: 4px; overflow: hidden; color: #344f66; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.outlet-card dl div:has(.outlet-id) { grid-column: 1 / -1; }
+.outlet-card dd.outlet-gst-missing { color: #8696a7; font-weight: 500; }
+.outlet-card dd.outlet-id { max-width: 100%; overflow-x: auto; overflow-y: hidden; overflow-wrap: normal; text-overflow: clip; white-space: nowrap; }
 /* Card layout (reference): body = outlet section | divider | dealer panel; full-width footer below.
    The line under the outlet details spans only the outlet section. */
-.outlet-card-body { display: flex; align-items: stretch; }
-.outlet-card-main { flex: 1 1 auto; min-width: 0; padding-bottom: 14px; border-bottom: 1px solid #edf0f3; }
-.outlet-card.has-dealer .outlet-card-main { flex-basis: 70%; }
-.outlet-card-footer { padding-top: 12px; display: flex; align-items: center; justify-content: space-between; }
-.outlet-card-footer > span { padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; }
-.outlet-card-footer > span.active { color: #18835a; background: #e7f8f0; }
-.outlet-card-footer > span.inactive { color: #b44949; background: #fff0f0; }
-.outlet-card-footer button { padding: 10px 16px; border: 0; border-radius: 9px; color: #fff; background: #ed3036; font-size: 11px; font-weight: 800; cursor: pointer; }
+.outlet-card-body { display: grid; gap: 12px; }
+.outlet-card-main { min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line, #edf0f3); }
+.outlet-card-footer { margin-top: auto; padding-top: 12px; display: flex; align-items: center; justify-content: space-between; }
+.outlet-card-footer > span { padding: 4px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.outlet-card-footer > span.active { color: color-mix(in srgb, var(--green, #26a815) 70%, var(--ink, #17191c)); background: color-mix(in srgb, var(--green, #26a815) 10%, var(--card, #fff)); }
+.outlet-card-footer > span.inactive { color: color-mix(in srgb, var(--red, #ff343d) 72%, var(--ink, #17191c)); background: color-mix(in srgb, var(--red, #ff343d) 9%, var(--card, #fff)); }
+.outlet-card-footer button { min-height: 36px; padding: 8px 14px; border: 0; border-radius: 8px; color: #fff; background: #ed3036; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 150ms ease, box-shadow 150ms ease; }
+.outlet-card-footer button:not(:disabled):not(.outlet-remove-access):hover { background: #d62b31; box-shadow: 0 2px 6px rgba(214,43,49,.18); }
 .outlet-card-footer button:disabled { cursor: not-allowed; background: #9aa7b2; }
-.outlet-card-actions { min-width: 0; margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.outlet-card-footer .outlet-remove-access { display: inline-flex; align-items: center; gap: 5px; padding: 7px 10px; border: 1px solid #f1c7c9; border-radius: 9px; color: #b4232a; background: #fff; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
+.outlet-card-actions { min-width: 0; margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+.outlet-card-footer .outlet-remove-access { display: inline-flex; align-items: center; gap: 5px; padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--red, #ff343d) 28%, var(--line, #e4e8ec)); border-radius: 8px; color: color-mix(in srgb, var(--red, #ff343d) 75%, var(--ink, #17191c)); background: var(--card, #fff); font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; transition: background 150ms ease, border-color 150ms ease; }
 .outlet-card-footer .outlet-remove-access svg { width: 13px; height: 13px; }
-.outlet-card-footer .outlet-remove-access:disabled { color: #b4232a; background: #fff; opacity: .5; cursor: not-allowed; }
-.outlet-card-footer .outlet-remove-access:not(:disabled):hover { background: #fff2f2; border-color: #e6a8ab; }
-/* Dealer Information: narrow right panel (about 30% of the card), stacked label/value pairs. */
-.outlet-dealer-info { flex: 0 0 30%; min-width: 150px; display: flex; flex-direction: column; gap: 8px; margin-left: 16px; padding-left: 16px; border-left: 1px solid var(--line, #edf0f3); }
+.outlet-card-footer .outlet-remove-access:disabled { color: color-mix(in srgb, var(--red, #ff343d) 65%, var(--muted, #7c8791)); background: var(--card, #fff); opacity: .55; cursor: not-allowed; }
+.outlet-card-footer .outlet-remove-access:not(:disabled):hover { background: color-mix(in srgb, var(--red, #ff343d) 6%, var(--card, #fff)); border-color: color-mix(in srgb, var(--red, #ff343d) 40%, var(--line, #e4e8ec)); }
+/* Dealer details use a full-width inset panel instead of squeezing the outlet summary. */
+.outlet-dealer-info { min-width: 0; display: grid; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line, #edf0f3); border-radius: 10px; background: color-mix(in srgb, var(--workspace, #f5f7f9) 42%, var(--card, #fff)); }
 .outlet-dealer-title { display: flex; align-items: center; gap: 6px; color: var(--theme-text, #22384d); font-size: 12px; font-weight: 800; }
 .outlet-dealer-title svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--theme-muted, #8696a7); }
-.outlet-dealer-fields { display: grid; gap: 6px; }
+.outlet-dealer-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 6px 12px; }
 .outlet-dealer-fields > span { min-width: 0; display: grid; gap: 1px; }
 .outlet-dealer-fields small { color: var(--theme-muted, #8696a7); font-size: 10px; font-weight: 600; }
 .outlet-dealer-fields strong, .outlet-dealer-fields a { overflow-wrap: anywhere; color: var(--theme-text, #344f66); font-size: 12px; font-weight: 600; }
@@ -115,7 +124,7 @@
   .outlet-search-wrap input { flex: 1 1 150px; }
   .outlet-search-wrap > span { flex-basis: auto; margin-left: auto; padding-left: 0; }
   .outlet-card-grid { margin-top: 16px; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .outlet-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "heading action" "details details"; align-items: start; gap: 12px; min-width: 0; padding: 14px; border-radius: 12px; box-shadow: 0 2px 6px rgba(32,54,74,.06); }
+  .outlet-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "heading action" "details details"; align-items: start; gap: 10px; min-width: 0; padding: 12px; border-radius: 12px; box-shadow: 0 2px 6px rgba(32,54,74,.06); }
   .outlet-card-heading { grid-area: heading; display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 6px 8px; }
   .outlet-card-heading .outlet-icon { grid-row: 1 / span 2; width: 34px; height: 34px; border-radius: 9px; color: #ed3036; background: #fff0f0; }
   .outlet-icon svg { width: 18px; height: 18px; }
@@ -123,13 +132,14 @@
   .outlet-card-heading p { align-items: flex-start; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
   .outlet-card-heading p svg { flex: 0 0 12px; margin-top: 2px; }
   .outlet-card-heading .primary-badge { grid-column: 2; justify-self: start; margin: 0; padding: 3px 6px; font-size: 8px; }
-  .outlet-card dl { grid-area: details; margin: 0; padding-top: 10px; border-top: 1px solid var(--line, #edf0f3); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .outlet-card dl { grid-area: details; margin: 0; padding-top: 10px; border-top: 1px solid var(--line, #edf0f3); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .outlet-card dl .outlet-extra-detail { display: none; }
+  .outlet-card dl.outlet-extra-only { display: none; }
   .outlet-card dd { overflow: visible; white-space: normal; overflow-wrap: anywhere; color: var(--theme-text, #344f66); font-size: 10px; line-height: 1.5; }
-  .outlet-card-footer { grid-area: action; flex-direction: column; align-items: flex-end; flex-wrap: nowrap; gap: 10px; padding-top: 0; border-top: 0; }
+  .outlet-card-footer { grid-area: action; margin-top: 0; flex-direction: column; align-items: flex-end; flex-wrap: nowrap; gap: 10px; padding-top: 0; border-top: 0; }
   .outlet-card-footer > span { padding: 4px 8px; border-radius: 999px; font-size: 10px; }
-  .outlet-card-footer > span.active { background: #e7f8f0; }
-  .outlet-card-footer > span.inactive { background: #fff0f0; }
+  .outlet-card-footer > span.active { background: color-mix(in srgb, var(--green, #26a815) 10%, var(--card, #fff)); }
+  .outlet-card-footer > span.inactive { background: color-mix(in srgb, var(--red, #ff343d) 9%, var(--card, #fff)); }
   .outlet-card-footer button { min-height: 44px; padding: 10px 12px; white-space: nowrap; text-transform: capitalize; }
 }
 
@@ -142,7 +152,7 @@
 @media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
   .outlet-card-body, .outlet-card-main { display: contents; }
   .outlet-card.has-dealer { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "heading action" "details details" "dealer dealer"; gap: 12px; }
-  .outlet-dealer-info { grid-area: dealer; min-width: 0; margin: 0; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--line, #edf0f3); }
+  .outlet-dealer-info { grid-area: dealer; min-width: 0; margin: 0; }
   .outlet-dealer-fields { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px 12px; }
   .outlet-dealer-fields strong, .outlet-dealer-fields a { font-size: 10px; line-height: 1.5; }
 }
