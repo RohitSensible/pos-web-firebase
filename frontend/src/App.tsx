@@ -5,7 +5,7 @@ import { DataLoadingModal } from './components/DataLoadingModal.tsx';
 import { useDashboardShiftRead } from './utils/useDashboardShiftRead.ts';
 import { ActionConfirmation, ActionPopup } from './pages/ActionPopup.tsx';
 import { PrintPageSettings } from './components/PrintPageSettings.tsx';
-import { lazy, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useMobileSearch } from './utils/useMobileSearch.ts';
 import { useBrowserHistoryState } from './utils/useBrowserHistoryState.ts';
@@ -65,6 +65,10 @@ const GoodsReceivedPage = lazy(() => import('./pages/GoodsReceivedPage.tsx').the
 const SuppliersPage = lazy(() => import('./pages/SuppliersPage.tsx').then(module => ({ default: module.SuppliersPage })));
 const StockTransferReportPage = lazy(() => import('./pages/StockTransferReportPage.tsx').then(module => ({ default: module.StockTransferReportPage })));
 const StockTransferPage = lazy(() => import('./pages/StockTransferPage.tsx').then(module => ({ default: module.StockTransferPage })));
+// TEMPORARY PhonePe payment-flow test (mobile view only). Simulation or live UAT, chosen by the backend PHONEPE_TEST_MODE.
+// Shows the Renew Subscription button (mobile sidebar) and its payment window. Set to false to hide them again.
+const PHONEPE_RENEWAL_VISIBLE = true;
+const PhonePeTestDialog = lazy(() => import('./pages/PhonePeTestDialog.tsx').then(module => ({ default: module.PhonePeTestDialog })));
 
 const disabledNavigationItems = new Set(['Operations:Broadcast', 'Operations:Multicounter']);
 const hiddenNavigationItems = new Set(
@@ -335,12 +339,14 @@ function Application() {
   const { openGroup, toggleGroup } = useSidebarSections(activeNavigation.id);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [phoneDrawer, setPhoneDrawer] = useState(() => window.matchMedia('(max-width: 600px)').matches);
+  // TEMPORARY PhonePe simulation: mobile view only. Leaving mobile view closes it (unmount stops its polling).
+  const [phonePeTestOpen, setPhonePeTestOpen] = useState(false);
   const navigationDrawer = useRef<HTMLElement>(null);
   const navigationTrigger = useRef<HTMLButtonElement>(null);
   const NavigationSectionHeading = phoneDrawer ? 'button' : 'div';
   useEffect(() => {
     const media = window.matchMedia('(max-width: 600px)');
-    const update = () => setPhoneDrawer(media.matches);
+    const update = () => { setPhoneDrawer(media.matches); if (!media.matches) setPhonePeTestOpen(false); };
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
@@ -698,10 +704,15 @@ function Application() {
             <div><strong>Subscription</strong>{usage.authorized && !usage.expired && <span>Active</span>}</div>
             <p><CalendarDays aria-hidden="true" />{renewalDateLabel(selectedOutlet.renewalDate)}</p>
             <button type="button">Upgrade Plan</button>
+            {/* Renew Subscription button: mobile sidebar only (opens the PhonePe simulation test window). */}
+            {PHONEPE_RENEWAL_VISIBLE && phoneDrawer && <button type="button" style={{ marginTop: 6 }} onClick={() => { setSidebarOpen(false); setPhonePeTestOpen(true); }}>Renew Subscription</button>}
           </div>
           <button type="button" className="sidebar-logout" onClick={requestLogout}><LogOut aria-hidden="true" /> Logout</button>
         </div>
       </aside>
+      {PHONEPE_RENEWAL_VISIBLE && phoneDrawer && phonePeTestOpen && <Suspense fallback={null}>
+        <PhonePeTestDialog key={`${session.id}:${selectedOutlet.id}`} outletId={selectedOutlet.id} token={session.token} onClose={() => setPhonePeTestOpen(false)} />
+      </Suspense>}
 
       <div className="dashboard-stage" inert={phoneDrawer && sidebarOpen}>
         <header className="retail-header">

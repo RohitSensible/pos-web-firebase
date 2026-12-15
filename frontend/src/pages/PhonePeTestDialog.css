@@ -1,0 +1,215 @@
+/* PhonePe renewal dialog (mobile view). Every rule is scoped to this dialog.
+   Calm, mostly neutral design using the app's dialog theme: plain bordered cards, one primary action, colour only for status. */
+.category-modal.action-popup.phonepe-test-dialog {
+  --dialog-width: 440px;
+  --pp-radius: 12px;
+  --pp-card: var(--dialog-control-surface);
+  --pp-line: var(--dialog-border);
+  --pp-ok: #15803d; --pp-bad: #b91c1c; --pp-wait: #b45309; --pp-unk: #c2410c;
+}
+/* Header and footer stay put; only the body scrolls, so the footer actions are always reachable. */
+.category-modal.action-popup.phonepe-test-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.phonepe-test-dialog > .modal-header, .phonepe-test-dialog > .modal-footer { flex: 0 0 auto; }
+.phonepe-test-dialog > .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 12px; }
+.phonepe-test-dialog > .modal-footer { padding-bottom: max(var(--dialog-space-lg), env(safe-area-inset-bottom)); }
+.phonepe-test-dialog > .modal-footer > button, .phonepe-test-confirm > .modal-footer > button { min-height: 44px; }
+:is(.phonepe-test-dialog, .phonepe-test-confirm) .phonepe-test-primary { border: 1px solid var(--dialog-action-primary); background: var(--dialog-action-primary); color: #fff; box-shadow: none; }
+:is(.phonepe-test-dialog, .phonepe-test-confirm) .phonepe-test-primary:hover:not(:disabled) { border-color: var(--dialog-action-primary-hover); background: var(--dialog-action-primary-hover); }
+.phonepe-test-dialog .phonepe-test-pay-now { gap: 7px; font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--dialog-action-primary) 78%, #fff), var(--dialog-action-primary) 60%);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--dialog-action-primary) 30%, transparent); }
+.phonepe-test-dialog .phonepe-test-pay-now svg { width: 15px; height: 15px; }
+.phonepe-test-dialog .phonepe-test-pay-now:disabled { cursor: not-allowed; opacity: .45; box-shadow: none; }
+.phonepe-test-dialog .phonepe-test-pay-now[aria-busy="true"] { cursor: progress; opacity: .8; }
+.phonepe-test-dialog .phonepe-test-pay-now .phonepe-test-spin { width: 16px; height: 16px; }
+
+/* Header: a tinted crown mark beside the title; the close button stays centred on the same line. */
+.category-modal.action-popup.phonepe-test-dialog { border-radius: 16px; box-shadow: 0 24px 60px rgb(15 23 42 / .28), 0 2px 6px rgb(15 23 42 / .08); }
+.phonepe-test-dialog > .modal-header { align-items: center; gap: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dialog-action-primary) 5%, var(--dialog-surface)), var(--dialog-surface)); }
+.phonepe-test-dialog > .modal-header h3 { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 16.5px; font-weight: 700; letter-spacing: -.01em; }
+.phonepe-test-dialog > .modal-header .modal-close-btn { display: grid; place-items: center; flex-shrink: 0; border-radius: 10px; transform: none; }
+.phonepe-test-dialog .phonepe-test-title-icon { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 10px;
+  color: #b45309; background: linear-gradient(145deg, #fff7d6, #fde68a); box-shadow: inset 0 0 0 1px rgb(245 158 11 / .25), 0 3px 8px rgb(245 158 11 / .18); }
+.phonepe-test-dialog .phonepe-test-title-icon svg { width: 17px; height: 17px; }
+/* No footer while the payment is being checked or after the result: the header close button closes the dialog. */
+.phonepe-test-no-footer > .modal-footer { display: none; }
+
+/* Intro line: a compact tinted note. Simulation keeps a subtle amber marker. */
+.phonepe-test-dialog .phonepe-test-banner { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 9px;
+  background: color-mix(in srgb, var(--dialog-action-primary) 7%, transparent); color: var(--dialog-muted); font-size: 12.5px; line-height: 1.45; }
+.phonepe-test-dialog .phonepe-test-banner > svg { flex-shrink: 0; width: 15px; height: 15px; margin-top: 1px; color: var(--dialog-action-primary); }
+.phonepe-test-dialog .phonepe-test-banner-sim { padding: 8px 12px; border-radius: 8px; background: #fff8e6; color: #7a4b00; }
+.phonepe-test-dialog .phonepe-test-notice { margin: 0; color: var(--dialog-muted); font-size: 13px; }
+.phonepe-test-dialog .phonepe-test-notice-warn { color: var(--pp-wait); font-weight: 600; }
+.phonepe-test-dialog .phonepe-test-state { display: flex; align-items: center; gap: var(--dialog-space-sm); margin: 0; color: var(--dialog-muted); }
+.phonepe-test-dialog .phonepe-test-meta { display: flex; align-items: center; gap: var(--dialog-space-xs); margin: 0; color: var(--dialog-muted); font-size: 13px; }
+.phonepe-test-dialog .phonepe-test-meta svg { width: 14px; height: 14px; flex-shrink: 0; }
+.phonepe-test-dialog .phonepe-test-spin { width: 18px; height: 18px; flex-shrink: 0; animation: phonepe-test-spin 1s linear infinite; }
+@keyframes phonepe-test-spin { to { transform: rotate(360deg); } }
+
+/* Stage 1: plan cards. Tapping a card selects it (radio + tinted card); Pay Now in the footer pays. */
+.phonepe-test-dialog .phonepe-test-plans { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.phonepe-test-dialog .phonepe-test-plan { position: relative; width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 12px 12px 14px;
+  border: 1px solid var(--pp-line); border-radius: 12px; background: var(--pp-card); color: var(--dialog-text); font: inherit; text-align: left; cursor: pointer; overflow: hidden;
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04); transition: border-color .15s, box-shadow .2s, background-color .2s; }
+/* Accent bar on the left edge, shown when selected. */
+.phonepe-test-dialog .phonepe-test-plan::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--dialog-action-primary); transform: scaleY(0); transition: transform .2s; }
+.phonepe-test-dialog .phonepe-test-plan:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dialog-action-primary) 50%, var(--pp-line)); }
+.phonepe-test-dialog .phonepe-test-plan:focus-visible { outline: 2px solid var(--dialog-action-primary); outline-offset: 2px; }
+.phonepe-test-dialog .phonepe-test-plan:disabled { cursor: default; }
+.phonepe-test-dialog .phonepe-test-plan:disabled:not(.is-selected) { opacity: .55; }
+.phonepe-test-dialog .phonepe-test-plan.is-selected { border-color: var(--dialog-action-primary); background: color-mix(in srgb, var(--dialog-action-primary) 6%, var(--pp-card));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--dialog-action-primary) 16%, transparent); }
+.phonepe-test-dialog .phonepe-test-plan.is-selected::before { transform: scaleY(1); }
+.phonepe-test-dialog .phonepe-test-plan-top { display: flex; align-items: flex-start; gap: 10px; }
+.phonepe-test-dialog .phonepe-test-plan-check { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px;
+  border: 1.5px solid color-mix(in srgb, var(--dialog-muted) 60%, transparent); border-radius: 50%; color: transparent; transition: background-color .15s, border-color .15s, transform .2s; }
+.phonepe-test-dialog .phonepe-test-plan-check svg { width: 12px; height: 12px; stroke-width: 3; }
+.phonepe-test-dialog .is-selected .phonepe-test-plan-check { border-color: var(--dialog-action-primary); background: var(--dialog-action-primary); color: #fff; transform: scale(1.05); }
+.phonepe-test-dialog .phonepe-test-plan-heading { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.phonepe-test-dialog .phonepe-test-plan-title { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+.phonepe-test-dialog .phonepe-test-plan-name { color: var(--dialog-muted); font-size: 12px; }
+.phonepe-test-dialog .phonepe-test-plan-pricing { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.phonepe-test-dialog .phonepe-test-plan-price { color: var(--dialog-text); font-size: 19px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.phonepe-test-dialog .is-selected .phonepe-test-plan-price { color: var(--dialog-action-primary); }
+.phonepe-test-dialog .phonepe-test-plan-duration { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: color-mix(in srgb, var(--dialog-action-primary) 10%, transparent); color: var(--dialog-action-primary); font-size: 11px; font-weight: 600; }
+.phonepe-test-dialog .phonepe-test-plan-duration svg { width: 11px; height: 11px; }
+.phonepe-test-dialog .phonepe-test-plan-message { display: flex; flex-direction: column; gap: 3px; margin-left: 30px; padding-top: 8px; border-top: 1px dashed var(--pp-line);
+  color: var(--dialog-muted); font-size: 12px; line-height: 1.4; }
+.phonepe-test-dialog .phonepe-test-plan-message > span { display: flex; align-items: flex-start; gap: 6px; }
+.phonepe-test-dialog .phonepe-test-plan-message svg { flex-shrink: 0; width: 12px; height: 12px; margin-top: 2px; color: var(--pp-ok); stroke-width: 3; }
+.phonepe-test-dialog .phonepe-test-plan-busy { padding-left: 30px; }
+.phonepe-test-dialog .phonepe-test-plan-busy { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--dialog-action-primary); font-size: 13px; font-weight: 600; }
+.phonepe-test-dialog .phonepe-test-plan-busy .phonepe-test-spin { width: 15px; height: 15px; }
+.phonepe-test-dialog .phonepe-test-outcome { display: flex; flex-direction: column; gap: var(--dialog-space-xs); color: var(--dialog-muted); font-size: 12px; font-weight: 600; }
+.phonepe-test-dialog .phonepe-test-outcome select { min-height: 44px; padding: 0 var(--dialog-space-sm); border: 1px solid var(--pp-line); border-radius: var(--dialog-control-radius);
+  background: var(--dialog-control-surface); color: var(--dialog-text); font: inherit; font-size: 14px; }
+
+/* Stage 2: summary, Pay Now and Cancel */
+.phonepe-test-dialog .phonepe-test-section { display: flex; flex-direction: column; gap: 12px; }
+.phonepe-test-dialog .phonepe-test-section-head { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.phonepe-test-dialog .phonepe-test-section h4 { margin: 0; font-size: 14px; font-weight: 700; }
+/* Chosen plan: same look as a selected plan card. */
+.phonepe-test-dialog .phonepe-test-summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--dialog-space-md); padding: 12px 12px 12px 14px;
+  border: 1px solid var(--dialog-action-primary); border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--dialog-action-primary) 6%, var(--pp-card));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--dialog-action-primary) 14%, transparent); }
+.phonepe-test-dialog .phonepe-test-summary::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--dialog-action-primary); }
+.phonepe-test-dialog .phonepe-test-summary-plan { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.phonepe-test-dialog .phonepe-test-summary-plan strong { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+.phonepe-test-dialog .phonepe-test-summary-plan .phonepe-test-meta { font-size: 12px; }
+.phonepe-test-dialog .phonepe-test-summary-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.phonepe-test-dialog .phonepe-test-summary-amount strong { color: var(--dialog-action-primary); font-size: 19px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.phonepe-test-dialog .phonepe-test-summary-compact { padding: 10px 12px 10px 14px; }
+.phonepe-test-dialog .phonepe-test-summary-compact .phonepe-test-summary-amount strong { font-size: 17px; }
+.phonepe-test-dialog .phonepe-test-secondary { min-height: 44px; border-radius: var(--dialog-control-radius); font-weight: 600; }
+.phonepe-test-dialog .phonepe-test-link { align-self: center; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--dialog-control-radius); background: none;
+  color: var(--dialog-muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.phonepe-test-dialog .phonepe-test-link:hover { color: var(--dialog-text); text-decoration: underline; }
+.phonepe-test-dialog .phonepe-test-hint { margin: 0; color: var(--dialog-muted); font-size: 12px; line-height: 1.45; }
+
+/* Payment app buttons: the app's official mark (or a CSS-only "+" for Other UPI app) and the name. */
+.phonepe-test-dialog .phonepe-test-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.phonepe-test-dialog .phonepe-test-apps[hidden] { display: none; }
+.phonepe-test-dialog .phonepe-test-apps button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px; border: 1px solid var(--pp-line); border-radius: 12px;
+  background: var(--pp-card); color: var(--dialog-text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04); transition: border-color .15s, background-color .15s, box-shadow .15s; }
+.phonepe-test-dialog .phonepe-test-apps button[data-mark]::before { content: attr(data-mark); display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px;
+  background: color-mix(in srgb, var(--dialog-action-primary) 10%, transparent); color: var(--dialog-action-primary); font-size: 13px; font-weight: 800; }
+.phonepe-test-dialog .phonepe-test-app-icon { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; padding: 2px; border: 1px solid var(--pp-line);
+  border-radius: 8px; background: #fff; overflow: hidden; }
+.phonepe-test-dialog .phonepe-test-app-icon :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.phonepe-test-dialog .phonepe-test-apps button:hover { border-color: var(--dialog-action-primary); background: color-mix(in srgb, var(--dialog-action-primary) 5%, var(--pp-card)); }
+.phonepe-test-dialog .phonepe-test-apps button:active { box-shadow: none; }
+.phonepe-test-dialog .phonepe-test-apps button:focus-visible { outline: 2px solid var(--dialog-action-primary); outline-offset: 2px; }
+.phonepe-test-dialog .phonepe-test-apps .phonepe-test-app-other { color: var(--dialog-muted); font-weight: 500; }
+.phonepe-test-dialog .phonepe-test-apps .phonepe-test-app-other::before { background: color-mix(in srgb, var(--dialog-muted) 12%, transparent); color: var(--dialog-muted); }
+
+/* Stage 3: payment status card (pending amber, success green, failed red). */
+.phonepe-test-dialog .phonepe-test-status-card { --st: var(--pp-wait); --st-soft: #fff7e6; --st-line: #f6d9a6;
+  display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--st-line); border-radius: 14px;
+  background: linear-gradient(160deg, var(--st-soft) 0, color-mix(in srgb, var(--st-soft) 35%, var(--pp-card)) 100%);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--st) 12%, transparent); transition: background-color .25s, border-color .25s; }
+.phonepe-test-dialog .phonepe-test-status-success { --st: var(--pp-ok); --st-soft: #ecfdf3; --st-line: #b7ebc9; }
+.phonepe-test-dialog .phonepe-test-status-failed { --st: var(--pp-bad); --st-soft: #fef2f2; --st-line: #f6c4c4; }
+.phonepe-test-dialog .phonepe-test-status-top { display: flex; align-items: center; gap: 12px; }
+.phonepe-test-dialog .phonepe-test-ring { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border-radius: 50%; color: var(--st);
+  background: color-mix(in srgb, var(--st) 12%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st) 25%, transparent); }
+.phonepe-test-dialog .phonepe-test-ring svg { width: 22px; height: 22px; }
+.phonepe-test-dialog .phonepe-test-ring-spin { width: 24px; height: 24px; border: 3px solid color-mix(in srgb, var(--st) 22%, transparent); border-top-color: var(--st);
+  border-radius: 50%; animation: phonepe-test-spin .9s linear infinite; }
+.phonepe-test-dialog .phonepe-test-status-heading { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.phonepe-test-dialog .phonepe-test-status-heading strong { color: var(--dialog-text); font-size: 15.5px; font-weight: 700; line-height: 1.25; }
+.phonepe-test-dialog .phonepe-test-status-heading span { color: var(--dialog-muted); font-size: 12px; line-height: 1.35; }
+.phonepe-test-dialog .phonepe-test-status-amount { margin: 4px 0 0; color: var(--dialog-text); font-size: 24px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.phonepe-test-dialog :is(.phonepe-test-status-message, .phonepe-test-status-app, .phonepe-test-auto, .phonepe-test-status-card .phonepe-test-notice, .phonepe-test-retry) { margin: 0; }
+.phonepe-test-dialog .phonepe-test-status-message { color: color-mix(in srgb, var(--dialog-text) 80%, transparent); font-size: 13px; line-height: 1.45; }
+.phonepe-test-dialog .phonepe-test-status-app { color: var(--dialog-muted); font-size: 12px; }
+.phonepe-test-dialog .phonepe-test-auto { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--st) 10%, #fff); color: var(--st); font-size: 11.5px; font-weight: 600; }
+.phonepe-test-dialog .phonepe-test-pulse { position: relative; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.phonepe-test-dialog .phonepe-test-pulse::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: currentColor; opacity: .3; animation: phonepe-test-pulse 1.6s ease-out infinite; }
+@keyframes phonepe-test-pulse { 0% { transform: scale(.4); opacity: .45; } 100% { transform: scale(1.4); opacity: 0; } }
+.phonepe-test-dialog .phonepe-test-retry { align-self: flex-start; min-height: 32px; padding: 0; color: var(--dialog-action-primary); font-weight: 600; }
+
+/* "App did not open?" row: a bordered expandable row; the app list opens below it. */
+.phonepe-test-dialog .phonepe-test-fallback { display: flex; flex-direction: column; gap: 10px; }
+.phonepe-test-dialog .phonepe-test-disclosure-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dialog-space-sm); width: 100%; min-height: 44px; padding: 0 10px 0 12px;
+  border: 1px solid var(--pp-line); border-radius: 12px; background: var(--pp-card); color: var(--dialog-text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer;
+  transition: border-color .15s, background-color .15s; }
+.phonepe-test-dialog .phonepe-test-disclosure-row:hover, .phonepe-test-dialog .phonepe-test-fallback.is-open .phonepe-test-disclosure-row { border-color: color-mix(in srgb, var(--dialog-action-primary) 45%, var(--pp-line)); }
+.phonepe-test-dialog .phonepe-test-disclosure-row svg { display: block; width: 26px; height: 26px; padding: 5px; flex-shrink: 0; border-radius: 50%; color: var(--dialog-action-primary);
+  background: color-mix(in srgb, var(--dialog-action-primary) 10%, transparent); transition: transform .2s; }
+.phonepe-test-dialog .phonepe-test-disclosure-row[aria-expanded="true"] svg { transform: rotate(180deg); }
+.phonepe-test-dialog .phonepe-test-disclosure-row:focus-visible { outline: 2px solid var(--dialog-action-primary); outline-offset: 2px; }
+
+/* Payment Details: status, transaction ID and merchant order ID. */
+.phonepe-test-dialog .phonepe-test-debug { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px; border: 1px solid var(--pp-line);
+  border-radius: 14px; background: var(--pp-card); box-shadow: 0 1px 2px rgb(15 23 42 / .04); }
+.phonepe-test-dialog .phonepe-test-debug[hidden] { display: none; }
+.phonepe-test-dialog .phonepe-test-debug h4 { margin: 0; color: var(--dialog-muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.phonepe-test-dialog .phonepe-test-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+  letter-spacing: .05em; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+.phonepe-test-dialog .phonepe-test-badge-pending { color: var(--pp-wait); }
+.phonepe-test-dialog .phonepe-test-badge-success { color: var(--pp-ok); }
+.phonepe-test-dialog .phonepe-test-badge-failed { color: var(--pp-bad); }
+.phonepe-test-dialog .phonepe-test-status-card .phonepe-test-badge { flex-shrink: 0; align-self: flex-start; margin-top: 2px; }
+.phonepe-test-dialog .phonepe-test-debug-grid { display: flex; flex-direction: column; margin: 0; }
+.phonepe-test-dialog .phonepe-test-id-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 8px 0; border-top: 1px solid var(--pp-line); }
+.phonepe-test-dialog .phonepe-test-id-row:first-child { border-top: 0; padding-top: 2px; }
+/* ID rows: label above, the full ID and its copy button below, so long IDs stay on one line. */
+.phonepe-test-dialog .phonepe-test-id-stacked { flex-direction: column; align-items: stretch; gap: 4px; }
+.phonepe-test-dialog .phonepe-test-id-stacked dd { justify-content: space-between; }
+.phonepe-test-dialog .phonepe-test-id-stacked .phonepe-test-id-value { flex: 1; text-align: left; }
+.phonepe-test-dialog .phonepe-test-id-row dt { flex-shrink: 0; color: var(--dialog-muted); font-size: 12px; }
+.phonepe-test-dialog .phonepe-test-id-row dd { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; margin: 0; }
+.phonepe-test-dialog .phonepe-test-id-value { min-width: 0; color: var(--dialog-text); font: 600 12.5px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-all; }
+.phonepe-test-dialog .phonepe-test-copy { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; min-width: 32px; height: 32px; padding: 0 8px;
+  border: 1px solid var(--pp-line); border-radius: 9px; background: var(--pp-card); color: var(--dialog-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  transition: color .15s, border-color .15s, background-color .15s; }
+.phonepe-test-dialog .phonepe-test-copy svg { width: 14px; height: 14px; }
+.phonepe-test-dialog .phonepe-test-copy:hover { border-color: var(--dialog-action-primary); color: var(--dialog-action-primary); }
+.phonepe-test-dialog .phonepe-test-copy:focus-visible { outline: 2px solid var(--dialog-action-primary); outline-offset: 2px; }
+.phonepe-test-dialog .phonepe-test-copy.is-copied { border-color: color-mix(in srgb, var(--pp-ok) 40%, transparent); background: color-mix(in srgb, var(--pp-ok) 10%, var(--pp-card)); color: var(--pp-ok); }
+
+@media (prefers-reduced-motion: reduce) {
+  .phonepe-test-dialog .phonepe-test-spin, .phonepe-test-dialog .phonepe-test-ring-spin, .phonepe-test-dialog .phonepe-test-pulse::after { animation: none; }
+  .phonepe-test-dialog :is(.phonepe-test-plan, .phonepe-test-plan-check, .phonepe-test-apps button, .phonepe-test-disclosure-row, .phonepe-test-disclosure-row svg, .phonepe-test-copy, .phonepe-test-status-card) { transition: none; }
+}
+/* Phones: slimmer dialog chrome. */
+@media (max-width: 600px) {
+  .category-modal.action-popup.phonepe-test-dialog { --dialog-gutter: 10px; --dialog-header-padding: 12px 16px; --dialog-body-padding: 14px 16px; --dialog-footer-padding: 10px 16px 14px; }
+  .phonepe-test-dialog > .modal-footer { flex-wrap: nowrap; }
+  .phonepe-test-dialog > .modal-footer > button { flex: 1; min-width: 0; }
+  .phonepe-test-dialog > .modal-footer > .phonepe-test-pay-now { flex: 1.6; }
+}
+@media (max-width: 380px) {
+  .category-modal.action-popup.phonepe-test-dialog { --dialog-body-padding: 12px 12px; }
+  .phonepe-test-dialog .phonepe-test-plan, .phonepe-test-dialog .phonepe-test-summary { padding: 12px; }
+}
+@media (max-width: 340px) {
+  .phonepe-test-dialog .phonepe-test-apps { grid-template-columns: 1fr; }
+  .phonepe-test-dialog .phonepe-test-summary { flex-direction: column; align-items: flex-start; }
+}

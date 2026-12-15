@@ -2,6 +2,7 @@ import { createOutletLogoHandler } from './outletLogo.js';
 import { categoryReferenceMap } from '../../shared/categoryReferences.js';
 import { readComboDetails, updateComboDetails } from './comboDetails.js';
 import { createMasterSyncHandler } from './masterSync.js';
+import { createPhonePeTestRouter } from './phonePeTest.js';
 import express from "express";
 import { listOutletServicePoints, createOutletServicePoint, updateOutletServicePoint, deleteOutletServicePoint, deleteAllOutletServicePoints, assignCategoryServicePoint } from './servicePoints.js';
 import { productExportRouter } from './productExportRoutes.js';
@@ -69,6 +70,8 @@ app.use(compressLargeJson());
 app.use("/api/outlets/:outletId/products/import", express.json({ limit: "12mb" }));
 app.use('/api/outlets/:outletId/product-image-assignments', express.json({ limit: '800kb' }));
 app.use(express.json());
+// TEMPORARY PhonePe payment-flow test routes (PHONEPE_TEST_MODE: simulate = offline; live = Phonepe-PayAPI Cloud Functions). No Firestore writes here.
+app.use('/api/phonepe-test', createPhonePeTestRouter({ readToken: readAccessToken, db: getFirestoreDb, assigned: assignedOutletIds, secret: JWT_SECRET }));
 // Logo actions preserve Firestore state; only explicit uploads/removals change Storage.
 const outletLogoDependencies = { readToken: readAccessToken, db: getFirestoreDb,
     bucket: getFirebaseStorageBucket, assigned: assignedOutletIds };
