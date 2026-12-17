@@ -10,6 +10,7 @@ interface SimulatedPlan {
     plan: string;
 }
 export declare function activePlans(env?: NodeJS.ProcessEnv): SimulatedPlan[];
+export declare const toPaise: (rupees: number) => number;
 export declare function phonePeTestMode(env?: NodeJS.ProcessEnv): string;
 export declare function phonePeLiveConfig(env?: NodeJS.ProcessEnv): {
     baseUrl: string;

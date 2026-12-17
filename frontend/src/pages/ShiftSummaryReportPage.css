@@ -124,3 +124,124 @@
 .shift-report-error { color: #a12b32; font-size: 12px; margin: 12px 0; }
 .shift-report-timezone { color: #637786; font-size: 11px; margin: 12px 0; }
 @media print { .shift-report-error { display: none !important; } }
+
+/* Phone only: month picker top-right, Refresh hidden (choosing a month loads the report), compact
+   Shift No. / Device ID filters, and a clearer shift card. Desktop, tablet and print are unchanged. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :root .shift-report-page { position: relative; }
+  :root .shift-report-page .bill-report-heading > div:first-child { min-height: 64px; }
+  :root .shift-report-page .bill-report-heading > div:first-child > :is(h1, p) { padding-right: 150px; }
+  :root .shift-report-page .bill-report-actions > button[aria-label="Refresh shifts"] { display: none; }
+
+  :root .bill-report-page.shift-report-page.shift-report-page .bill-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+  :root .shift-report-page .bill-report-filters > label:first-of-type {
+    position: absolute; top: 14px; right: 0; z-index: 2; width: 142px; gap: 0;
+  }
+  :root .shift-report-page .bill-report-filters > label:first-of-type > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  :root .shift-report-page .bill-report-filters > label:first-of-type .report-date-trigger { height: 36px; padding: 0 8px; font-size: 12px; }
+  :root .shift-report-page .bill-report-filters > label:first-of-type .report-date-trigger > span { white-space: nowrap; }
+  :root .bill-report-page.shift-report-page .bill-report-filters > label:nth-of-type(2) { grid-column: 1; }
+  :root .bill-report-page.shift-report-page .bill-report-filters > label:nth-of-type(3) { grid-column: 2; }
+  :root .shift-report-page .bill-report-filters :is(input, label > div:not(.report-date-control)) { height: 40px; }
+  :root .shift-report-page .bill-report-filters .bill-filter-buttons button { min-height: 40px; padding: 6px 8px; }
+
+  /* Shifts: a compact table (Day ID | Shift + status | Bills | Total Sale). Start / End, Cash, Digital,
+     Credit and Expenses collapse to zero width; tapping a row opens the existing Shift Details popup
+     with every figure. Zero-width columns keep the footer's existing column span aligned. */
+  :root .shift-report-page .bill-table-card:has(> .bill-table-scroll)::before {
+    content: "Tap a shift to see full details"; display: block; margin: 0 2px 8px; color: var(--muted, #718396); font-size: 12px;
+  }
+  :root .shift-report-page .bill-table-scroll {
+    overflow: hidden; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--card, #fff);
+  }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table { display: table; width: 100%; table-layout: auto; border-collapse: collapse; font-size: 12px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > thead { position: static; display: table-header-group; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody { display: table-row-group; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tfoot { display: table-footer-group; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table tr { display: table-row; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table tr::before { content: none; display: none; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table th {
+    padding: 9px 5px; border: 0; border-bottom: 1px solid var(--line, #e2e8f0);
+    font-size: 10px; font-weight: 600; line-height: 1.3; letter-spacing: .03em; text-align: left; white-space: nowrap; vertical-align: middle;
+  }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > :is(tbody, tfoot) > tr > td {
+    display: table-cell; width: auto; max-width: none; padding: 10px 5px; border: 0; border-top: 1px solid var(--line, #e2e8f0);
+    color: var(--ink, #173b53); background: transparent; font-size: 12px; line-height: 1.4; text-align: left; vertical-align: middle;
+    white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums;
+  }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody > tr:first-child > td { border-top: 0; }
+  :root .shift-report-page .mobile-report-table td[data-label]::before { content: none; display: none; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table :is(th, td):first-child { padding-left: 10px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table :is(th, td):last-child { padding-right: 10px; text-align: right; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody > tr { cursor: pointer; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody > tr:active > td, :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody > tr:focus-visible > td { background: var(--workspace, #f5f7f9); }
+
+  /* Day ID only (the long shift ID stays in the popup); Bills count only (range in the popup). */
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Day ID"] small, :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Bills"] .shift-times > small { display: none; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Day ID"] strong { font-weight: 600; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Bills"] .shift-times > span { font-weight: 400; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > :is(thead, tbody, tfoot) :is(th, td):nth-child(5) { text-align: right; }
+
+  /* Status sits beside the shift as a coloured dot (+ label from 420px); its header cell is blank. */
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > thead th:nth-child(3) { font-size: 0; padding-left: 0; padding-right: 0; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Status"] { padding-left: 0; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Status"] .shift-status {
+    display: inline-flex; align-items: center; gap: 4px; padding: 0; border-radius: 0; background: none;
+    font-size: 0; font-weight: 600; line-height: 1.4; white-space: nowrap;
+  }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Status"] .shift-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Status"] .shift-status.active { color: #2f9e6a; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Status"] .shift-status.closed { color: #8a99a6; }
+
+  /* Collapsed columns: Start / End (4), Cash (6), Digital (7), Credit (8), Expenses (9). */
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > thead th:is(:nth-child(4), :nth-child(6), :nth-child(7), :nth-child(8), :nth-child(9)),
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > :is(tbody, tfoot) td:is([data-label="Start / End"], [data-label="Cash"], [data-label="Digital"], [data-label="Credit"], [data-label="Expenses"]) {
+    width: 0; max-width: 0; padding: 0; overflow: hidden; color: transparent; font-size: 0; line-height: 0;
+  }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Start / End"] > * { display: none; }
+
+  /* Total Sale with a tap cue. */
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Total Sale"] strong { font-weight: 700; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Total Sale"]::after { content: "\203A"; margin-left: 5px; color: var(--muted, #718396); font-size: 15px; font-weight: 400; }
+
+  /* Month total: grey footer row. */
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tfoot > tr > td { padding-top: 11px; padding-bottom: 11px; background: var(--workspace, #f5f7f9); font-weight: 700; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tfoot > tr > td[colspan] { color: var(--muted, #718396); font-weight: 600; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tfoot > tr > td[data-label="Bills"] { text-align: right; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tfoot > tr > td[data-label="Total Sale"] { padding-right: 21px; }
+}
+
+@media screen and (min-width: 420px) and (max-width: 600px), screen and (min-width: 420px) and (max-width: 1024px) and (max-height: 500px) {
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Status"] .shift-status { font-size: 11px; }
+}
+
+/* Narrowest phones: slightly smaller text and padding so large totals still fit. */
+@media screen and (max-width: 389px) {
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > :is(tbody, tfoot) > tr > td { padding-left: 4px; padding-right: 4px; font-size: 11px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table th { padding-left: 4px; padding-right: 4px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table :is(th, td):first-child { padding-left: 8px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table :is(th, td):last-child { padding-right: 8px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Total Sale"]::after { margin-left: 3px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tfoot > tr > td[data-label="Total Sale"] { padding-right: 16px; }
+}
+@media screen and (max-width: 359px) {
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table :is(th, td):first-child { padding-left: 6px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table :is(th, td):last-child { padding-right: 6px; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tbody td[data-label="Total Sale"]::after { content: none; }
+  :root .shift-report-page .bill-table-scroll > table.mobile-report-table > tfoot > tr > td[data-label="Total Sale"] { padding-right: 6px; }
+}
+
+/* Phone view only: no Apply / Reset / Refresh buttons (see useAutoApplyFilters). */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  /* Shift number and device ID apply shortly after typing: no Apply or Reset on phones. */
+  :root .bill-report-page.shift-report-page > .bill-report-filters > .bill-filter-buttons { display: none; }
+}
+
+/* All screen sizes: filters apply as soon as they change (see useAutoApplyFilters), so there are no
+   Apply / Reset / Refresh buttons. */
+@media screen {
+  .bill-report-page.shift-report-page > .bill-report-filters > .bill-filter-buttons,
+  .bill-report-page.shift-report-page button[aria-label="Refresh shifts"] { display: none; }
+}

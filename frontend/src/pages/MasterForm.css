@@ -74,3 +74,21 @@
   .master-form-page > form > .modal-footer { padding: 18px; }
   .master-form-page > form > .modal-footer button { flex: 1; min-width: 0; }
 }
+
+/* Phone-only edit headers (Customer, Employee/Salesman, Premises, Service Point): only Update and Delete,
+   aligned right and kept pinned at the top while the form scrolls. Cancel and the X are hidden on phones;
+   the header's Back arrow still closes the form. Tablet and desktop keep their existing buttons and footers. */
+.master-form-mobile-delete { display: none; }
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :is(.customer-form-page, .employee-form-page, .premises-form, .service-point-form-page) > form > .master-form-header {
+    position: sticky; top: var(--page-sticky-top, 0px); z-index: 15; padding-top: 14px; padding-bottom: 12px; gap: 10px; background: var(--card, #fff); }
+  :is(.customer-form-page, .employee-form-page, .premises-form, .service-point-form-page) .master-form-header-actions { flex-wrap: nowrap; gap: 8px; }
+  :is(.customer-form-page, .employee-form-page, .premises-form, .service-point-form-page) .master-form-header-actions > :is(.btn-secondary, .modal-close-btn) { display: none; }
+  :is(.customer-form-page, .employee-form-page, .premises-form, .service-point-form-page) > form > .master-form-header .master-form-header-actions > .btn-primary-add { min-height: 40px; height: 40px; padding: 0 14px; }
+  :is(.customer-form-page, .employee-form-page, .premises-form, .service-point-form-page) .master-form-mobile-delete { display: flex; }
+  :is(.customer-form-page, .employee-form-page, .premises-form, .service-point-form-page) .master-form-mobile-delete :is(.master-delete-action, button) { display: inline-flex; }
+  :is(.customer-form-page, .employee-form-page, .premises-form, .service-point-form-page) .master-form-mobile-delete button {
+    align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+  /* Delete now lives in the header on phones, so the customer form's footer (Delete only) is hidden there. */
+  .customer-form-page > form > .modal-footer { display: none; }
+}

@@ -5,6 +5,7 @@ import { useDataLoading } from '../utils/useDataLoading.ts';
 import { gstDetailRows } from '../utils/gstExcel.ts';
 import { downloadReportExcel, billRange, gstSummary } from '../utils/reportExcel.ts';
 import { useReportSearch } from './useReportSearch.ts';
+import { useAutoApplyFilters } from './useAutoApplyFilters.ts';
 import { ReportDateInput } from './ReportDateInput.tsx';
 import { reportDateError } from './reportDates.ts';
 import { useEffect, useMemo, useState } from 'react';
@@ -147,6 +148,9 @@ export const GstReportPage = ({ outlet, token, onSessionExpired, reportName = 'G
     setAppliedFilters({ ...filters, search: filters.search.trim() });
   };
 
+  useAutoApplyFilters(`${filters.startDate}|${filters.endDate}|${filters.taxType}`, `${appliedFilters.startDate}|${appliedFilters.endDate}|${appliedFilters.taxType}`, applyFilters);
+  useAutoApplyFilters(filters.shiftId.trim(), appliedFilters.shiftId.trim(), applyFilters, 500);
+
   const resetFilters = () => {
     setValidationError('');
     const reset = { ...initialFilters, startDate: todayId(), endDate: todayId() };
@@ -190,7 +194,7 @@ export const GstReportPage = ({ outlet, token, onSessionExpired, reportName = 'G
       </div>
 
       {exportError && <div role="alert">Export failed: {exportError} Use Export Excel to try again.</div>}
-      {validationError && <div role="alert">{validationError} Correct the dates or use Reset.</div>}
+      {validationError && <div role="alert">{validationError} Correct the dates.</div>}
 
       <div className="bill-summary-grid">
         <article><span><FileText /></span><div><small>Taxable Value</small><strong>{money(report?.summary.taxable)}</strong></div></article>

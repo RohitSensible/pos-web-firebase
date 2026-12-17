@@ -64,7 +64,7 @@ void (async () => {
     assert(document.querySelector('.sheet-template-card summary strong')?.textContent === 'Template Downloads' && document.querySelectorAll('.sheet-template-card button svg').length === 2, `${theme}: template card contains both download actions with icons`);
     const columns = [...document.querySelectorAll('.sheet-required-columns li')];
     assert(columns.length === 14 && columns.every((column, i) => column.querySelector('span')?.textContent === String(i + 1) && column.textContent?.includes(PRODUCT_COLUMNS[i])), `${theme}: all 14 column pills retain their exact order`);
-    assert(document.querySelectorAll('.sheet-rules-list > li').length === 11, `${theme}: every existing guideline remains available`);
+    assert(document.querySelectorAll('.sheet-rules-list > li').length === 12, `${theme}: every existing guideline remains available`);
     assert(dialog().scrollWidth <= dialog().clientWidth + 1, `${theme}: instruction layout stays within the modal`);
     button('Close').click(); await until(() => !dialog().open, 'Instructions Close failed'); await pause();
     option('Upload Excel').click();

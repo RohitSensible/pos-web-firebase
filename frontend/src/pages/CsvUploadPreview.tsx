@@ -1,10 +1,17 @@
 import { useDataLoading } from '../utils/useDataLoading.ts';
 import { useActionConfirmation } from '../utils/useActionConfirmation.tsx';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SuccessPopup } from './SuccessPopup.tsx';
 import { useRowBatches } from '../utils/useRowBatches.ts';
 import { FileSpreadsheet, CloudUpload, Info, X } from 'lucide-react';
 import { fileSelectionError, namedPremisesHeaders, PRODUCT_COLUMNS, PREMISES_TEMPLATE_COLUMNS, type ProductUploadMode, type CsvPreview } from './productCsvPreview.ts';
+import { duplicateRowMessage, findDuplicateRows, type DuplicateRow } from './productDuplicateRows.ts';
+
+// Notes about things the upload resolves by itself are not shown as row warnings: a blank
+// Category No is numbered automatically, and exact repeats are skipped (shown as "Duplicate
+// (skipped)" on the later copies). Only warnings that need the user's attention remain.
+const AUTO_RESOLVED_WARNING = /^(Blank Category No;|Possible duplicate in uploaded file)/;
+const attentionWarnings = (warnings: { column: string; message: string }[]) => warnings.filter(issue => !AUTO_RESOLVED_WARNING.test(issue.message));
 
 export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessAcknowledged, footerAction, mode = 'standard' }: { footerAction?: ReactNode; mode?: ProductUploadMode; outletId: string; token: string; onSessionExpired: () => void; onSuccessAcknowledged: () => void }) {
   const { confirmAction, confirmation } = useActionConfirmation();
@@ -22,6 +29,16 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
   useDataLoading(parsing, 'Spreadsheet Preview');
   const [source, setSource] = useState('');
   const [assignedCodes, setAssignedCodes] = useState<(string | number)[] | null>(null);
+  // Row numbers of the validated documents, so Search Codes stay on the right rows when repeats are skipped.
+  const [assignedRows, setAssignedRows] = useState<number[] | null>(null);
+  // Exact repeated rows: shown from the local preview, then replaced by the server's validated list.
+  const [serverDuplicates, setServerDuplicates] = useState<DuplicateRow[] | null>(null);
+  const localDuplicates = useMemo(() => preview ? findDuplicateRows(preview, mode) : [], [preview, mode]);
+  const duplicates = serverDuplicates ?? localDuplicates;
+  // Rows are numbered by product, starting at 1 (the Excel header row is not counted).
+  // Every row reference on this screen uses this number; the Excel row is shown on hover.
+  const productNumbers = useMemo(() => new Map((preview?.rows ?? []).map((row, index) => [row.rowNumber, index + 1])), [preview]);
+  const productNo = (rowNumber: number) => productNumbers.get(rowNumber) ?? rowNumber;
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
@@ -44,7 +61,7 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
 
   const clearSelection = useCallback(() => {
     cancelSelection();
-    setSource(''); setAssignedCodes(null); setUploaded(false); setUploadStatus('');
+    setSource(''); setAssignedCodes(null); setAssignedRows(null); setServerDuplicates(null); setUploaded(false); setUploadStatus('');
     setFilename(''); setPreview(null); setError(''); setParsing(false);
     if (inputRef.current) inputRef.current.value = '';
   }, [cancelSelection]);
@@ -147,7 +164,7 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
     if (mode === 'premises' && !namedPremisesHeaders(preview?.headers ?? []).length) return;
     if (busyRef.current || uploaded || !source || !preview || preview.headerErrors.length || !preview.rows.length || preview.rows.some(row => row.errors.length)) return;
     const generation = selectionGenerationRef.current;
-    if (!await confirmAction('add', `${preview.rows.length} products`) || generation !== selectionGenerationRef.current) return;
+    if (!await confirmAction('add', `${preview.rows.length - duplicates.length} products`) || generation !== selectionGenerationRef.current) return;
     busyRef.current = true; setUploading(true); setError(''); setUploadStatus('Checking categories, tax and product mappings…');
     const controller = new AbortController(); requestRef.current = controller;
     let writeAttempted = false;
@@ -160,7 +177,7 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
         const validation = await fetch(`/api/outlets/${encodeURIComponent(outletId)}/products/import/validate`, options);
         if (controller.signal.aborted || generation !== selectionGenerationRef.current) return;
         if (validation.status === 401) { onSessionExpired(); return; }
-        const checked = await validation.json() as { writesEnabled?: boolean; message?: string; data?: { canUpload: boolean; headerErrors: string[]; documents: { rowNumber: number; fields: { code: string | number } }[]; categorySummary?: { reused: number; toCreate: number }; rows: { rowNumber: number; errors: { column: string; message: string }[] }[] } };
+        const checked = await validation.json() as { writesEnabled?: boolean; message?: string; data?: { canUpload: boolean; headerErrors: string[]; duplicates?: DuplicateRow[]; documents: { rowNumber: number; fields: { code: string | number } }[]; categorySummary?: { reused: number; toCreate: number }; rows: { rowNumber: number; errors: { column: string; message: string }[] }[] } };
         if (controller.signal.aborted || generation !== selectionGenerationRef.current) return;
         if (validation.status === 429) {
           setUploadLimitMessage(checked.message || 'Upload limit reached. This outlet allows only 2 upload attempts within 24 hours. Please try again when a 24-hour slot becomes available.');
@@ -172,11 +189,13 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
             setPreview({ ...preview, headerErrors: checked.data.headerErrors,
               rows: preview.rows.map(row => ({ ...row, errors: issuesByRow.get(row.rowNumber) ?? row.errors })) });
           }
-          const issues = checked.data?.rows.flatMap(row => row.errors.map(issue => `Row ${row.rowNumber} · ${issue.column}: ${issue.message}`)) ?? [];
+          const issues = checked.data?.rows.flatMap(row => row.errors.map(issue => `Row ${productNo(row.rowNumber)} · ${issue.column}: ${issue.message}`)) ?? [];
           throw new Error(checked.message || [...(checked.data?.headerErrors ?? []), ...issues.slice(0, 8)].join(' ') || 'The file cannot be imported.');
         }
         codes = checked.data.documents.map(document => document.fields.code);
         setAssignedCodes(codes);
+        setAssignedRows(checked.data.documents.map(document => document.rowNumber));
+        setServerDuplicates(checked.data.duplicates ?? []);
       }
       setUploadStatus('Uploading products…');
       writeAttempted = true;
@@ -194,17 +213,17 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
         const issuesByRow = new Map(validation.rows.map(row => [row.rowNumber, row.errors]));
         setPreview({ ...preview, headerErrors: validation.headerErrors,
           rows: preview.rows.map(row => ({ ...row, errors: issuesByRow.get(row.rowNumber) ?? row.errors })) });
-        const issues = validation.rows.flatMap(row => row.errors.map(issue => `Row ${row.rowNumber} · ${issue.column}: ${issue.message}`));
+        const issues = validation.rows.flatMap(row => row.errors.map(issue => `Row ${productNo(row.rowNumber)} · ${issue.column}: ${issue.message}`));
         throw new Error(result.message || [...validation.headerErrors, ...issues.slice(0, 8)].join(' ') || 'The file cannot be imported.');
       }
       if (!response.ok || !result.success || !result.data?.success) {
-        throw new Error(result.data ? `${result.data.message} Confirmed rows: ${result.data.confirmedRows.join(', ') || 'none'}. Unconfirmed rows: ${result.data.unconfirmedRows.join(', ') || 'none'}.` : result.message || 'Upload outcome is unknown. Retry the same file to reconcile its document IDs.');
+        throw new Error(result.data ? `${result.data.message} Confirmed rows: ${result.data.confirmedRows.map(productNo).join(', ') || 'none'}. Unconfirmed rows: ${result.data.unconfirmedRows.map(productNo).join(', ') || 'none'}.` : result.message || 'Upload outcome is unknown. Retry the same file to reconcile its document IDs.');
       }
       setUploaded(true); setUploadStatus('');
       successVisible.current = true; setSuccessOpen(true);
     } catch (requestError) {
       if (!controller.signal.aborted && generation === selectionGenerationRef.current) {
-        setAssignedCodes(null);
+        setAssignedCodes(null); setAssignedRows(null);
         setError((requestError as Error).message);
         setUploadStatus(writeAttempted
           ? 'No automatic retry was made. Keep this file to reconcile the outcome safely.'
@@ -228,7 +247,8 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
   if (!quotaChecked) return <><p role="status">{error || 'Checking upload limit…'}</p>{footerAction && <div className="upload-excel-dialog-actions">{footerAction}</div>}</>;
 
   const validRows = rows.filter(row => !row.errors.length).length;
-  const warningRows = rows.filter(row => row.warnings.length).length;
+  const duplicateOfRow = new Map(duplicates.map(duplicate => [duplicate.rowNumber, duplicate.duplicateOf]));
+  const warningRows = rows.filter(row => !duplicateOfRow.has(row.rowNumber) && attentionWarnings(row.warnings).length).length;
   const headers = preview && (mode === 'premises' || preview.headerErrors.length) ? preview.headers : [...(mode === 'premises' ? PREMISES_TEMPLATE_COLUMNS : PRODUCT_COLUMNS)];
   const columns = Math.max(headers.length, ...visibleRows.map(row => row.cells.length));
 
@@ -237,7 +257,7 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
   return (
     <div className="csv-upload-preview">{confirmation}
       {remainingAttempts !== null && <p className="csv-upload-help csv-upload-quota" role="status"><Info size={17} aria-hidden="true" /><span>Upload attempts remaining for this outlet: {remainingAttempts} within the rolling 24-hour period.</span></p>}
-      {successOpen && <SuccessPopup message="Uploaded successfully." onDismiss={acknowledgeSuccess} />}
+      {successOpen && <SuccessPopup message="Uploaded successfully." detail={duplicates.length ? `${duplicates.length} duplicate ${duplicates.length === 1 ? 'row was' : 'rows were'} skipped; one copy of each product was uploaded.` : undefined} onDismiss={acknowledgeSuccess} />}
       <div className="csv-upload-drop-zone">
         <input ref={inputRef} type="file" accept={mode === 'premises' ? '.xlsx,.csv,.tsv' : '.csv,.tsv'} aria-label={mode === 'premises' ? 'Select premises product spreadsheet' : 'Select product CSV or TSV file'} className="csv-upload-drop-input" disabled={uploading}
           onChange={event => { const file = event.target.files?.[0]; if (file) selectFile(file); }} />
@@ -257,7 +277,8 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
           <div><dt>Rows with errors</dt><dd>{rows.length - validRows}</dd></div>
           <div><dt>Rows with warnings</dt><dd>{warningRows}</dd></div>
         </dl>
-        <p className="csv-upload-help">{preview.blankRows} blank rows skipped. Delimiter: {preview.delimiter === '\t' ? 'tab' : preview.delimiter === ',' ? 'comma' : 'semicolon'}. Search Codes are assigned by the server; Excel codes are ignored. {uploaded ? 'Upload confirmed.' : 'No products have been saved by this preview.'}</p>
+        {!!duplicates.length && <p className="csv-upload-help csv-upload-duplicates" role="status"><Info size={17} aria-hidden="true" /><span><strong>{duplicates.length} duplicate {duplicates.length === 1 ? 'row' : 'rows'} will be skipped</strong> (rows {duplicates.map(duplicate => productNo(duplicate.rowNumber)).join(', ')}). Only one copy of each repeated product is uploaded; rows with the same name but a different price are kept.</span></p>}
+        <p className="csv-upload-help">{preview.blankRows} blank rows skipped. Delimiter: {preview.delimiter === '\t' ? 'tab' : preview.delimiter === ',' ? 'comma' : 'semicolon'}. Rows are numbered from 1 for the first product; hover a row number to see its Excel row. Search Codes are assigned by the server; Excel codes are ignored. {uploaded ? 'Upload confirmed.' : 'No products have been saved by this preview.'}</p>
         {!!preview.headerErrors.length && <div className="csv-upload-error" role="alert">
           <strong>Header errors — spreadsheet row {preview.headerRow}</strong>
           <ul>{preview.headerErrors.map(message => <li key={message}>{message}</li>)}</ul>
@@ -266,16 +287,16 @@ export function CsvUploadPreview({ outletId, token, onSessionExpired, onSuccessA
         <div className="csv-upload-table-scroll" role="region" aria-label="Original spreadsheet cells" tabIndex={0}>
           <table>
             <thead><tr><th>Row</th><th>Validation</th>{Array.from({ length: columns }, (_, index) => <th key={index}>{headers[index] || `Unexpected column ${index + 1}`}</th>)}</tr></thead>
-            <tbody>{visibleRows.map(row => <tr key={row.rowNumber}>
-              <td>{row.rowNumber}</td>
+            <tbody>{visibleRows.map(row => { const duplicateOf = duplicateOfRow.get(row.rowNumber); const warnings = attentionWarnings(row.warnings); return <tr key={row.rowNumber}>
+              <td title={`Excel row ${row.rowNumber}`}>{productNo(row.rowNumber)}</td>
               <td className="csv-upload-row-status">
-                <strong>{row.errors.length ? 'Errors' : mode === 'premises' && !namedPremisesHeaders(preview?.headers ?? []).length ? 'Premises unverified' : row.warnings.length ? 'Valid with warnings' : 'Valid'}</strong>
-                {[...row.errors.map(issue => ({ ...issue, level: 'Error' })), ...row.warnings.map(issue => ({ ...issue, level: 'Warning' }))].map((issue, index) => (
-                  <div key={index} className={issue.level === 'Error' ? 'csv-upload-error' : 'csv-upload-warning'}>{issue.level} · Row {row.rowNumber} · {issue.column}: {issue.message}</div>
+                <strong>{row.errors.length ? 'Errors' : duplicateOf !== undefined ? 'Duplicate (skipped)' : mode === 'premises' && !namedPremisesHeaders(preview?.headers ?? []).length ? 'Premises unverified' : warnings.length ? 'Valid with warnings' : 'Valid'}</strong>
+                {[...row.errors.map(issue => ({ ...issue, level: 'Error' })), ...(duplicateOf !== undefined ? [{ column: 'Entire row', message: duplicateRowMessage(productNo(duplicateOf)), level: 'Skipped' }] : []), ...warnings.map(issue => ({ ...issue, level: 'Warning' }))].map((issue, index) => (
+                  <div key={index} className={issue.level === 'Error' ? 'csv-upload-error' : 'csv-upload-warning'}>{issue.level} · {issue.column}: {issue.message}</div>
                 ))}
               </td>
-              {Array.from({ length: columns }, (_, index) => <td key={index}><span className="csv-upload-original-cell">{index === 13 && mode === 'standard' ? (assignedCodes?.[rows.indexOf(row)] ?? 'Assigned on upload') : row.cells[index] ?? ''}</span></td>)}
-            </tr>)}</tbody>
+              {Array.from({ length: columns }, (_, index) => <td key={index}><span className="csv-upload-original-cell">{index === 13 && mode === 'standard' ? (duplicateOf !== undefined ? 'Skipped' : assignedCodes?.[assignedRows?.indexOf(row.rowNumber) ?? -1] ?? 'Assigned on upload') : row.cells[index] ?? ''}</span></td>)}
+            </tr>; })}</tbody>
           </table>
           {hasMore && <div ref={sentinelRef} className="csv-upload-help" role="status">Showing {visibleRows.length} of {rows.length} rows…</div>}
         </div>

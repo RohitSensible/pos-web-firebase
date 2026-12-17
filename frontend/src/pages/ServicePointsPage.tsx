@@ -100,7 +100,7 @@ function ServicePointsContent({ outlet, token, onSessionExpired }: Props) {
         throw new Error(result.message || 'Unable to confirm the service point deletion. Please retry.');
       }
       setRows(current => current?.filter(row => row.documentId !== deleting.documentId) ?? null);
-      setDeleting(null); setNotice('Service point deleted successfully.');
+      setDeleting(null); setDraft(null); setNotice('Service point deleted successfully.');
     } catch (failure) { if (!controller.signal.aborted) setDeleteError((failure as Error).message); }
     finally { if (!controller.signal.aborted) { busy.current = false; setDeleteBusy(false); } }
   };
@@ -150,7 +150,7 @@ function ServicePointsContent({ outlet, token, onSessionExpired }: Props) {
   if (draft) return <section className="category-modal service-point-form-page master-form-page master-form-top-actions" aria-labelledby="service-point-title">
     <form onSubmit={save}>{confirmation}
       <div className="modal-header master-form-header"><div className="master-form-title"><span className="master-form-icon"><Printer size={24} /></span><div><PageHeading as="h3" id="service-point-title">{editing ? 'Edit Service Point' : 'Add Service Point'}</PageHeading><p>Service Point details</p></div></div>
-        <div className="master-form-header-actions"><button type="button" className="btn-secondary" disabled={saving} onClick={() => setDraft(null)}>Cancel</button><button type="submit" className="btn-primary-add" disabled={saving}><Save size={16} />{saving ? 'Saving…' : editing ? 'Update' : 'Save'}</button><button type="button" className="modal-close-btn" aria-label="Close service point form" disabled={saving} onClick={() => setDraft(null)}><X size={18} /></button></div></div>
+        <div className="master-form-header-actions"><button type="button" className="btn-secondary" disabled={saving} onClick={() => setDraft(null)}>Cancel</button><button type="submit" className="btn-primary-add" disabled={saving}><Save size={16} />{saving ? 'Saving…' : editing ? 'Update' : 'Save'}</button>{editing && !saving && <span className="master-form-mobile-delete"><button type="button" className="service-point-delete-button" aria-label={`Delete service point ${editing.name || 'Unnamed service point'}`} onClick={() => { setNotice(''); setDeleteError(''); setDeleting(editing); }}><Trash2 size={15} />Delete</button></span>}<button type="button" className="modal-close-btn" aria-label="Close service point form" disabled={saving} onClick={() => setDraft(null)}><X size={18} /></button></div></div>
       <fieldset className="service-point-fields" disabled={saving}>
         <div className="form-field"><label htmlFor="service-point-name">Name</label><input id="service-point-name" autoFocus required maxLength={200} value={draft.name} onChange={event => change('name', event.target.value)} /></div>
         <fieldset className="service-point-options"><legend>Select printer paper size</legend>{[2, 3].map(size => <label key={size}><input type="radio" name="paperSize" value={size} checked={draft.paperSize === size} onChange={() => change('paperSize', size)} />{size} Inch</label>)}</fieldset>
@@ -166,6 +166,8 @@ function ServicePointsContent({ outlet, token, onSessionExpired }: Props) {
       </fieldset>
       {saveError && <p className="service-point-error" role="alert">{saveError}</p>}
     </form>
+    {deleting && <DeleteConfirmation kind="service point" name={deleting.name || 'Unnamed service point'} busy={deleteBusy} error={deleteError}
+      onCancel={() => { if (!busy.current) setDeleting(null); }} onConfirm={() => void confirmDelete()} />}
   </section>;
   return <section className="category-page service-points-page" aria-label="Service Points">
     {deleteAllOpen && <DeleteConfirmation kind="service point" name="all service points" busy={deletingAll} error={deleteAllError}

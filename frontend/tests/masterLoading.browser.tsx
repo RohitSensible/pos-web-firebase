@@ -44,7 +44,9 @@ void (async () => {
   await until(() => document.querySelector('.page-hero'));
   const masters = [...document.querySelectorAll('.nav-group')].find(group => group.querySelector('.nav-group-title')?.textContent?.includes('Masters'))!;
   const labels = [...masters.querySelectorAll('button')].map(button => button.textContent!);
-  assert(JSON.stringify(labels) === JSON.stringify([...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))), 'Masters entries are alphabetically ordered');
+  const mastersOrder = ['Category', 'Products', 'Customer', 'Employees/Salesman', 'Premises', 'Service Point', 'Suppliers',
+    'Goods Received', 'Product Transfer', 'Logo', 'User Account'];
+  assert(JSON.stringify(labels.filter(label => mastersOrder.includes(label))) === JSON.stringify(mastersOrder), 'Masters entries follow the agreed order');
   for (const [label, kind, row] of [['Products', 'products', 'Product'], ['Category', 'categories', 'Category'], ['Customer', 'customers', 'Customer'], ['Employees/Salesman', 'employees', 'Employee']]) {
     navigate(label!); await until(() => tableHas(`${row} 1`));
     const count = dashboardRequests; window.dispatchEvent(new Event('focus')); await pause();

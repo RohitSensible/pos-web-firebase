@@ -1,7 +1,7 @@
 import { PageHeading } from '../components/PageHeading.tsx';
 import { useScopedReportRead, useScopedReportExport } from '../utils/useScopedReportRead.ts';
 import { useDataLoading } from '../utils/useDataLoading.ts';
-import { gstDetailRows, loadGstExportBills, gstBillSummary } from '../utils/gstExcel.ts';
+import { gstDayRowsWithBills, loadGstExportBills, gstBillSummary } from '../utils/gstExcel.ts';
 import { downloadReportExcel, billRange, sumPayments, paymentSummary } from '../utils/reportExcel.ts';
 import { reportDateError } from './reportDates.ts';
 import { ReportDateInput } from './ReportDateInput.tsx';
@@ -177,7 +177,7 @@ export const DaywiseReportPage = ({ outlet, token, onSessionExpired, reportName 
     await runExport(async signal => {
       const gstBills = await loadGstExportBills(outlet.id, token, bills, dayId, dayId, onSessionExpired, signal);
       signal.throwIfAborted();
-      const rows = gstDetailRows(gstBills, 'day');
+      const rows = gstDayRowsWithBills(gstBills);
       await downloadReportExcel({
         signal,
         name: reportName, outlet, startDate: dayId, endDate: dayId,

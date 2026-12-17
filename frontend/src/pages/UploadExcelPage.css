@@ -163,6 +163,8 @@
 .upload-excel-dialog .csv-upload-preview { color: var(--dialog-text); }
 .upload-excel-dialog .csv-upload-preview > .csv-upload-quota { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 12px 16px; border: 1px solid #344155; border-radius: 24px; background: #202c3c; color: #f4f7fc; font-size: 12px; line-height: 1.5; }
 .csv-upload-quota > svg { flex-shrink: 0; color: #a9b8cf; }
+.csv-upload-preview > .csv-upload-duplicates { display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border: 1px solid rgba(217, 140, 0, .45); border-radius: 10px; background: rgba(255, 196, 0, .1); }
+.csv-upload-duplicates > svg { flex-shrink: 0; margin-top: 2px; color: #d98c00; }
 .csv-upload-drop-zone { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 20px 24px; border: 1px dashed color-mix(in srgb, var(--dialog-muted) 60%, var(--dialog-border)); border-radius: var(--dialog-radius); background: color-mix(in srgb, var(--workspace) 70%, var(--dialog-surface)); text-align: center; }
 .csv-upload-drop-zone:focus-within { border-color: var(--dialog-action-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dialog-action-danger) 10%, transparent); }
 .csv-upload-preview .csv-upload-drop-zone > .csv-upload-drop-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; margin: 0; opacity: 0; cursor: pointer; }

@@ -10,10 +10,11 @@ export function successMessage(message: string): string {
   return message.endsWith('.') ? message : `${message}.`;
 }
 
-export function SuccessPopup({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+export function SuccessPopup({ message, detail, onDismiss }: { message: string; detail?: string; onDismiss: () => void }) {
   return <ActionPopup title="Success!" onCancel={onDismiss} className="action-success category-updated-popup"
     footer={<button type="button" data-initial-focus className="btn-primary-add success-done" onClick={onDismiss}>Done</button>}>
     <span className="success-checkmark" aria-hidden="true"><Check size={34} strokeWidth={2} /></span>
     <p className="success-message" role="status">{successMessage(message)}</p>
+    {detail && <p className="success-detail">{detail}</p>}
   </ActionPopup>;
 }

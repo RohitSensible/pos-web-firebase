@@ -9,7 +9,7 @@ import { verifyProfileQuickPin } from './quickPin.js';
 // Allowed only for an ACTIVE profile whose stored email is the internal address AND
 // whose role is admin. This is re-checked from Firestore on every request, so the
 // browser can never enable it for anyone else.
-export const INTERNAL_ACCESS_EMAIL = 'ssensibleconnect@gmail.com';
+export const INTERNAL_ACCESS_EMAIL = 'datta@sensible.biz';
 
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 export function isOutletAccessAdmin(profile: Record<string, unknown> | undefined): boolean {
@@ -20,7 +20,7 @@ export function isOutletAccessAdmin(profile: Record<string, unknown> | undefined
 const documentId = z.string().trim().min(1).max(200).refine(value => !value.includes('/') && value !== '.' && value !== '..');
 const lookupSchema = z.object({ deviceId: documentId, mobile: z.string().trim().max(30).optional() }).strict();
 const grantSchema = z.object({ outletId: documentId, target: z.union([z.literal('self'), documentId]), quickPin: z.string().regex(/^\d{4,6}$/).optional() }).strict();
-const removeSchema = z.object({ outletId: documentId }).strict();
+const removeSchema = z.object({ outletId: documentId, target: documentId.optional() }).strict();
 
 // Numbers are stored as "+91XXXXXXXXXX" or as 10 digits; match either spelling.
 export function mobileVariants(input: string): string[] {
@@ -43,13 +43,7 @@ export async function lookupOutletAccess(db: Firestore, profileId: string | null
   if (!parsed.success) throw new ProductCreationError(400, 'Enter a valid device ID.');
   const caller = (await db.collection('USER_PROFILE').doc(profileId).get()).data();
   if (!isOutletAccessAdmin(caller)) throw denied();
-  const typed = parsed.data.deviceId, spellings = [...new Set([typed, typed.toLowerCase()])];
-  const [byField, ...byDocument] = await Promise.all([
-    db.collection('DEVICE').where('deviceId', 'in', spellings).select('outletId').get(),
-    ...spellings.map(id => db.collection('DEVICE').doc(id).get()),
-  ]);
-  const outletIds = [...new Set([...byField.docs, ...byDocument.filter(document => document.exists)]
-    .map(document => text(document.get('outletId'))).filter(id => id && !id.includes('/')))];
+  const outletIds = await deviceOutletIds(db, parsed.data.deviceId);
   if (outletIds.length === 0) throw new ProductCreationError(404, 'No outlet is registered with this device ID.');
   const own = new Set(assigned(caller!));
   const outlets = (await db.getAll(...outletIds.map(id => db.collection('OUTLET').doc(id)))).filter(outlet => outlet.exists).map(outlet => ({
@@ -63,6 +57,17 @@ export async function lookupOutletAccess(db: Firestore, profileId: string | null
         outletCount: assignedIds.length, hasAccessTo: assignedIds.filter(id => shownIds.has(id)) };
     }) : [];
   return { outlets, accounts };
+}
+
+// Read-only: outlet IDs a device is registered to (root DEVICE collection, by deviceId field or document ID).
+async function deviceOutletIds(db: Firestore, typed: string): Promise<string[]> {
+  const spellings = [...new Set([typed, typed.toLowerCase()])];
+  const [byField, ...byDocument] = await Promise.all([
+    db.collection('DEVICE').where('deviceId', 'in', spellings).select('outletId').get(),
+    ...spellings.map(id => db.collection('DEVICE').doc(id).get()),
+  ]);
+  return [...new Set([...byField.docs, ...byDocument.filter(document => document.exists)]
+    .map(document => text(document.get('outletId'))).filter(id => id && !id.includes('/')))];
 }
 
 // Adds one outlet ID to one account's `outlets` list.
@@ -101,15 +106,21 @@ export async function removeOutletAccess(db: Firestore, profileId: string | null
   const parsed = removeSchema.safeParse(raw);
   if (!parsed.success) throw new ProductCreationError(400, 'Enter a valid outlet ID.');
   const { outletId } = parsed.data;
+  // Without a target the signed-in admin's own account is changed (original behaviour).
+  const targetId = parsed.data.target ?? profileId, self = targetId === profileId;
   const callerRef = db.collection('USER_PROFILE').doc(profileId);
+  const targetRef = db.collection('USER_PROFILE').doc(targetId);
   const outletRef = db.collection('OUTLET').doc(outletId);
   const result = await db.runTransaction(async transaction => {
-    const [callerSnapshot, outletSnapshot] = await transaction.getAll(callerRef, outletRef);
+    const snapshots = await transaction.getAll(callerRef, outletRef, ...(self ? [] : [targetRef]));
+    const callerSnapshot = snapshots[0], outletSnapshot = snapshots[1], targetSnapshot = self ? snapshots[0] : snapshots[2];
     const caller = callerSnapshot!.data();
     if (!isOutletAccessAdmin(caller)) throw denied();
     if (!outletSnapshot!.exists) throw new ProductCreationError(404, 'No outlet exists with this ID.');
+    const target = targetSnapshot!.data();
+    if (!targetSnapshot!.exists || !target) throw new ProductCreationError(404, 'This account no longer exists.');
 
-    const assignedIds = [...new Set(assigned(caller!))];
+    const assignedIds = [...new Set(assigned(target))];
     if (!assignedIds.includes(outletId)) return { changed: false };
 
     const remainingIds = assignedIds.filter(id => id !== outletId && !id.includes('/') && id !== '.' && id !== '..');
@@ -122,13 +133,78 @@ export async function removeOutletAccess(db: Firestore, profileId: string | null
 
     const updates: Record<string, unknown> = {};
     for (const field of ['outlets', 'outletList'] as const) {
-      const value = caller![field];
+      const value = target[field];
       if (Array.isArray(value) && value.includes(outletId)) updates[field] = value.filter(id => id !== outletId);
     }
-    if (caller!.outletId === outletId) updates.outletId = FieldValue.delete();
-    if (Object.keys(updates).length) transaction.update(callerRef, updates);
+    if (target.outletId === outletId) updates.outletId = FieldValue.delete();
+    if (Object.keys(updates).length) transaction.update(targetRef, updates);
     return { changed: true };
   });
-  if (result.changed) log({ action: 'remove', byProfile: profileId, outletId, at: new Date().toISOString() });
-  return { outletId, alreadyRemoved: !result.changed };
+  if (result.changed) log({ action: 'remove', byProfile: profileId, ...(self ? {} : { fromProfile: targetId }), outletId, at: new Date().toISOString() });
+  return self ? { outletId, alreadyRemoved: !result.changed } : { outletId, profileDocId: targetId, alreadyRemoved: !result.changed };
+}
+
+const mobileLookupSchema = z.union([
+  z.object({ mobile: z.string().trim().min(1).max(30), accountsOnly: z.boolean().optional() }).strict(),
+  z.object({ deviceId: documentId }).strict(),
+]);
+const MAX_LOOKUP_OUTLETS = 25;
+const dateValue = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
+const accountSummary = (id: string, profile: Record<string, unknown>) => ({ profileDocId: id, name: text(profile.name) || 'Unnamed account',
+  mobile: text(profile.mobile), email: text(profile.email), role: text(profile.roll) || 'user', active: profile.active === true });
+
+// Read-only: the accounts registered with a mobile number, every outlet those accounts can open
+// (full outlet details) and the other accounts that use each outlet. PINs and passwords are never read out.
+export async function lookupMobileAccess(db: Firestore, profileId: string | null,
+  assigned: (profile: Record<string, unknown>) => string[], raw: unknown) {
+  if (!profileId) throw new ProductCreationError(401, 'Your session has expired. Please sign in again.');
+  const parsed = mobileLookupSchema.safeParse(raw);
+  if (!parsed.success) throw new ProductCreationError(400, 'Enter a valid mobile number or device ID.');
+  const request = parsed.data;
+  const variants = 'mobile' in request ? mobileVariants(request.mobile) : [];
+  const caller = (await db.collection('USER_PROFILE').doc(profileId).get()).data();
+  if (!isOutletAccessAdmin(caller)) throw denied();
+  let accounts: (ReturnType<typeof accountSummary> & { outletIds: string[] })[] = [];
+  let allIds: string[];
+  if ('mobile' in request) {
+    const profiles = (await db.collection('USER_PROFILE').where('mobile', 'in', variants).get()).docs;
+    if (profiles.length === 0) throw new ProductCreationError(404, 'No account is registered with this mobile number.');
+    accounts = profiles.map(document => {
+      const profile = document.data();
+      return { ...accountSummary(document.id, profile), outletIds: assigned(profile).filter(id => !id.includes('/') && id !== '.' && id !== '..') };
+    });
+    if (request.accountsOnly) {
+      // Profile preview before giving access: the names of the outlets each account already has.
+      const ids = [...new Set(accounts.flatMap(account => account.outletIds))].slice(0, 50);
+      const names = new Map((ids.length ? await db.getAll(...ids.map(id => db.collection('OUTLET').doc(id))) : [])
+        .filter(outlet => outlet.exists).map(outlet => [outlet.id, { id: outlet.id, name: text(outlet.get('name')) || 'Unnamed outlet',
+          branch: text(outlet.get('branch')), active: outlet.get('active') === true }]));
+      return { accounts: accounts.map(account => ({ ...account, outlets: account.outletIds.flatMap(id => names.get(id) ?? []) })), outlets: [], truncated: false };
+    }
+    allIds = [...new Set(accounts.flatMap(account => account.outletIds))];
+  } else {
+    // Device QR / ID: the outlet(s) that device is registered to; the outlet users are listed below.
+    allIds = await deviceOutletIds(db, request.deviceId);
+    if (allIds.length === 0) throw new ProductCreationError(404, 'No outlet is registered with this device ID.');
+  }
+
+  const ids = allIds.slice(0, MAX_LOOKUP_OUTLETS);
+  const own = new Set(assigned(caller!));
+  const snapshots = ids.length ? await db.getAll(...ids.map(id => db.collection('OUTLET').doc(id))) : [];
+  const outlets = await Promise.all(snapshots.filter(snapshot => snapshot.exists).map(async snapshot => {
+    const outlet = snapshot.data() ?? {};
+    const userFields = ['name', 'mobile', 'email', 'roll', 'active'];
+    const [byOutlets, byList, byPrimary] = await Promise.all([
+      db.collection('USER_PROFILE').where('outlets', 'array-contains', snapshot.id).select(...userFields).get(),
+      db.collection('USER_PROFILE').where('outletList', 'array-contains', snapshot.id).select(...userFields).get(),
+      db.collection('USER_PROFILE').where('outletId', '==', snapshot.id).select(...userFields).get(),
+    ]);
+    const users = new Map<string, ReturnType<typeof accountSummary>>();
+    for (const document of [...byOutlets.docs, ...byList.docs, ...byPrimary.docs]) users.set(document.id, accountSummary(document.id, document.data()));
+    return { id: snapshot.id, name: text(outlet.name) || 'Unnamed outlet', branch: text(outlet.branch), country: text(outlet.country),
+      address: text(outlet.address), phone: text(outlet.phone) || text(outlet.mobile), gstNo: text(outlet.gstNo), fssaiNo: text(outlet.fssaiNo),
+      businessId: text(outlet.businessId), dealerCode: text(outlet.dealerCode), active: outlet.active === true,
+      renewalDate: dateValue(outlet.renewalDate), selfHasAccess: own.has(snapshot.id), users: [...users.values()] };
+  }));
+  return { accounts, outlets, truncated: allIds.length > ids.length };
 }

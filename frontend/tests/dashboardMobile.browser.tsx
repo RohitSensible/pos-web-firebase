@@ -52,6 +52,13 @@ void (async () => {
   assert(value('Cash In Hand') === money(600) && value('Total Digital Sale') === money(350), 'Existing cash-in-hand calculation and digital total are preserved');
   assert(cards().every(item => item.querySelector('.kpi-icon') && item.querySelector('.sparkline')), 'All summary icons and charts are preserved');
   assert(visualOrder() === (phone ? 'Total Sale,Cash In Hand,Total Digital Sale' : 'Cash In Hand,Total Sale,Total Digital Sale'), 'Summary card visual order changes only on phones');
+  if (phone) {
+    const [sale, cash, digital] = ['Total Sale', 'Cash In Hand', 'Total Digital Sale'].map(label => card(label).getBoundingClientRect());
+    assert(Math.abs(sale!.top - cash!.top) < 1 && sale!.right < cash!.left, 'Total Sale and Cash In Hand share the first phone row');
+    assert(digital!.top > sale!.bottom && Math.abs(digital!.left - sale!.left) < 1, 'Total Digital Sale starts the next row in the first column');
+    assert([cash, digital].every(box => Math.abs(box!.width - sale!.width) < 1 && Math.abs(box!.height - sale!.height) < 1), 'All three summary cards have equal widths and heights');
+    assert(cards().every(item => fits(item) && [...item.querySelectorAll('.kpi-card-topline > span, strong')].every(fits)), 'Summary labels, icons and amounts fit without overflow');
+  }
   assert(document.querySelector('.payment-section')!.getBoundingClientRect().top >= Math.max(...cards().map(item => item.getBoundingClientRect().bottom)), 'Other Sales remains directly below the summary cards');
   assert([...document.querySelectorAll('.payment-copy > span')].map(item => item.textContent).join(',') === 'Cash,Google Pay,PhonePe,Paytm,Cheque,Card,Credit,Other', 'Other Sales retains every payment method');
   const payments = [...document.querySelectorAll<HTMLElement>('.payment-grid > .payment-tile')];

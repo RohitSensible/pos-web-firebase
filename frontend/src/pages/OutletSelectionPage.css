@@ -162,7 +162,7 @@
 
 /* Internal-team Outlet Access dialog (shown only to the internal admin account). */
 .category-modal.outlet-access-admin {
-  --dialog-width: 520px;
+  --dialog-width: 640px;
   --dialog-gutter: 14px;
   --dialog-radius: 16px;
   --dialog-header-padding: 14px 18px;
@@ -176,58 +176,8 @@
 .outlet-access-admin > .modal-footer > button { min-width: 104px; min-height: 38px; font-size: 12px; font-weight: 700; }
 .outlet-access-admin > .modal-footer .btn-primary-add { border: 1px solid #3475d1; background: #3475d1; box-shadow: none; }
 .outlet-access-admin > .modal-footer .btn-primary-add:hover:not(:disabled) { border-color: #245fab; background: #245fab; }
-.outlet-access-admin .outlet-access-form { display: grid; gap: 10px; }
-.outlet-access-qr-panel { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px; border: 1px solid #dce5ef; border-radius: 13px; background: #f7f9fc; }
-.outlet-access-qr-preview { width: 104px; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; padding: 7px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
-.outlet-access-qr-preview img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 6px; }
-.outlet-access-qr-preview img[hidden], .outlet-access-qr-placeholder[hidden] { display: none !important; }
-.outlet-access-qr-placeholder { display: grid; place-items: center; gap: 5px; color: #8292a4; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.outlet-access-qr-placeholder svg { width: 36px; height: 36px; color: #6b8ebd; stroke-width: 1.5; }
-.outlet-access-qr-controls { min-width: 0; display: grid; justify-items: start; gap: 6px; }
-.outlet-access-qr-controls > label { color: #243b53; font-size: 12px; font-weight: 700; }
-.outlet-access-qr-controls > p { margin: 0; color: #718198; font-size: 11px; line-height: 1.45; }
-.outlet-access-admin .outlet-access-upload-button { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-color: #c9d8eb; border-radius: 7px; color: #315f9c; font-size: 11px; font-weight: 700; }
-.outlet-access-filename { max-width: 100%; overflow-wrap: anywhere; color: #61758c; font-size: 10px; }
-.outlet-access-manual-entry { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid #e1e8f0; border-radius: 10px; background: #fff; }
-.outlet-access-manual-entry > label { color: #243b53; font-size: 11px; font-weight: 700; }
-.outlet-access-manual-entry > div { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
-.outlet-access-manual-entry input { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #d5dee8; border-radius: 7px; color: #263d55; background: #fff; font: inherit; font-size: 11px; }
-.outlet-access-manual-entry input:focus-visible { outline: 2px solid #8db4e9; outline-offset: 1px; border-color: #6d9cd8; }
-.outlet-access-admin .outlet-access-lookup-button { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 10px; border-color: #c9d8eb; border-radius: 7px; color: #315f9c; font-size: 11px; font-weight: 700; }
-.outlet-access-status { margin: 0; color: #718198; font-size: 11px; line-height: 1.4; }
-.outlet-access-device-id { min-width: 0; display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid #e1e8f0; border-radius: 9px; background: #fff; }
-.outlet-access-device-id > span { color: #72849a; font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-.outlet-access-device-id output { min-width: 0; overflow-wrap: anywhere; color: #263d55; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 600; }
-.outlet-access-admin .outlet-access-accounts { max-height: 220px; display: grid; gap: 7px; overflow-y: auto; }
-.outlet-access-admin .outlet-access-accounts > label { min-width: 0; display: grid; grid-template-columns: 17px minmax(0, 1fr); align-items: start; gap: 9px; min-height: 0; padding: 10px; border: 1px solid #e0e7ef; border-radius: 10px; background: #fff; cursor: pointer; }
-.outlet-access-admin .outlet-access-accounts > label.selected { border-color: #9ab9e2; background: #f7faff; }
-.outlet-access-admin .outlet-access-accounts input[type="radio"] { width: 15px; height: 15px; margin: 3px 0 0; accent-color: #3475d1; }
-.outlet-access-outlet-details { min-width: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: start; gap: 10px; }
-.outlet-access-outlet-details > span { min-width: 0; display: grid; align-content: start; gap: 3px; }
-.outlet-access-outlet-details small { color: #8291a3; font-size: 9px; font-weight: 700; }
-.outlet-access-outlet-details strong { overflow-wrap: anywhere; color: #2a4057; font-size: 11px; font-weight: 700; line-height: 1.35; }
-.outlet-access-outlet-details strong.active, .outlet-access-outlet-details strong.inactive { justify-self: start; padding: 3px 7px; border-radius: 99px; font-size: 9px; }
-.outlet-access-outlet-details strong.active { color: #16704d; background: #e8f7ef; }
-.outlet-access-outlet-details strong.inactive { color: #a34545; background: #fff0f0; }
-.outlet-access-existing { grid-column: 1 / -1; color: #5879a4; font-size: 9px; font-weight: 600; }
-.outlet-access-admin .outlet-access-accounts > p { margin: 0; color: #587087; font-size: 11px; }
-.outlet-access-admin .category-form-error { margin: 0; font-size: 11px; }
-.outlet-access-admin .outlet-access-done { margin: 0; color: #15803d; font-size: 11px; font-weight: 600; }
 @media (max-width: 480px) {
   .category-modal.outlet-access-admin { --dialog-gutter: 10px; --dialog-header-padding: 12px 14px; --dialog-body-padding: 13px 14px; --dialog-footer-padding: 10px 14px 14px; }
-  .outlet-access-qr-panel { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; padding: 9px; }
-  .outlet-access-qr-preview { width: 78px; padding: 5px; }
-  .outlet-access-qr-placeholder svg { width: 30px; height: 30px; }
-  .outlet-access-outlet-details { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
-  .outlet-access-outlet-details > span:nth-child(3) { grid-column: 1 / -1; }
   .outlet-access-admin > .modal-footer > button { flex: 1; min-width: 0; }
-}
-@media (max-width: 340px) {
-  .outlet-access-qr-panel { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
-  .outlet-access-qr-preview { width: 64px; }
-  .outlet-access-manual-entry { padding: 9px; }
-  .outlet-access-manual-entry > div { grid-template-columns: minmax(0, 1fr); }
-  .outlet-access-outlet-details { grid-template-columns: minmax(0, 1fr); }
-  .outlet-access-outlet-details > span:nth-child(3) { grid-column: auto; }
 }
 @media (max-width: 600px) { .outlet-selection-header > .outlet-access-admin-button { margin-left: auto; } .outlet-selection-header > .outlet-access-admin-button + button { margin-left: 0; } }

@@ -58,7 +58,7 @@ void (async () => {
   button('Upload').click(); await until(() => document.querySelector('.action-confirm-button'), 'partial upload confirmation'); document.querySelector<HTMLButtonElement>('.action-confirm-button')!.click();
   await until(() => document.querySelector('.csv-upload-error'), 'partial result');
   assert(!document.querySelector('.action-success[open]'), 'Partial failure never shows success');
-  assert(document.querySelector('.csv-upload-error')?.textContent?.includes('1 failed or unconfirmed') && document.querySelector('.csv-upload-error')?.textContent?.includes('Unconfirmed rows: 3'), 'Partial failure keeps category counts and original row numbers');
+  assert(document.querySelector('.csv-upload-error')?.textContent?.includes('1 failed or unconfirmed') && document.querySelector('.csv-upload-error')?.textContent?.includes('Unconfirmed rows: 2'), 'Partial failure keeps category counts and original row numbers');
   passed.push('existing upload UI, read-only preview, category summary, confirmed upload and truthful partial-failure reporting');
   document.getElementById('test-results')!.textContent = JSON.stringify({ passed });
 })().catch(error => { document.getElementById('test-results')!.textContent = JSON.stringify({ passed, failed: String(error) }); });

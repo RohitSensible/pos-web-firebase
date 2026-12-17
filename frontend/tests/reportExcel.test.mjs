@@ -1,4 +1,4 @@
-import { gstDetailRows, loadGstExportBills, gstBillSummary } from '../src/utils/gstExcel.ts';
+import { gstDetailRows, gstDayRowsWithBills, loadGstExportBills, gstBillSummary } from '../src/utils/gstExcel.ts';
 import { dashboardShiftStatus } from '../../shared/shiftStatus.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -79,7 +79,7 @@ async function pageExport(page, context) {
   assert.ok(handler, `${page} has an export handler`);
   let options;
   const args = {
-    outlet, appliedFilters, dayId: '2026-08-15', billRange, gstSummary, sumPayments, paymentSummary, gstDetailRows, gstBillSummary, salesTaxRows, salesTaxSummary, dashboardShiftStatus,
+    outlet, appliedFilters, dayId: '2026-08-15', billRange, gstSummary, sumPayments, paymentSummary, gstDetailRows, gstDayRowsWithBills, gstBillSummary, salesTaxRows, salesTaxSummary, dashboardShiftStatus,
     token: 'test-token', onSessionExpired() {},
     loadGstExportBills: async (_id, _token, bills) => bills.map(bill => ({ ...gstReport.bills[0], ...bill, gross: bill.finalTotal })),
     ...(page === 'ShiftSummary' ? { appliedFilters: { month: '2026-08' } } : {}),
@@ -282,7 +282,8 @@ test('day export omits the removed sections and shift export omits the device co
   assert.equal(daySheet.getCell('B8').value, 2);
   assert.deepEqual(day.rows[0], expectedGstHeaders);
   assert.equal(daySheet.getRow(32).actualCellCount, 19);
-  assert.deepEqual(day.rows.map(row => row[0]), ['DATE', 'Total']);
+  // Day summary, then the (here empty) list of the day's bills.
+  assert.deepEqual(day.rows.map(row => row[0]), ['DATE', 'Total', undefined, 'BILLS OF THE DAY', 'DATE', 'Total']);
   const shift = { dayId: '2026-08-15', shiftNo: 1, inActive: false, deviceId: '001', startTime: 1786755600000, endTime: 0, startBillNo: '01', lastBillNo: '03', billCount: 3, openingAmt: 0, cashSale: 10, digitalSale: 20, creditSale: 0, discount: 0, tax: 2, expensesAmtTotal: 0, expCash: 0, totalSale: 30, payments: { cash: 10, card: 20 } };
   const options = await pageExport('ShiftSummary', { reportName: 'Shift Summary Report', report: { shifts: [shift], summary: { totalSale: 30, cashSale: 10, digitalSale: 20, creditSale: 0 } } });
   const sheet = await roundTrip(options);
@@ -426,9 +427,16 @@ test('day-wise sales export groups selected bills and keeps its existing total s
   });
   assert.equal(requested, true);
   assert.deepEqual(options.rows[1], ['2026-08-15', '0009', '0010', 4, 200, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 209]);
+  // Below the day total: every bill of the day, one row each in time order, with its own total.
+  assert.deepEqual(options.rows[4], ['BILLS OF THE DAY', '']);
+  assert.deepEqual(options.rows[5].slice(0, 4), ['DATE', 'BILL NO', '', 'Total Quantity']);
+  assert.deepEqual(options.rows[6], ['2026-08-15', '0009', '', 2, 100, 2.5, 2.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 104.75]);
+  assert.deepEqual(options.rows[7], ['2026-08-15', '0010', '', 2, 100, 2.5, 2.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 104.25]);
+  assert.deepEqual(options.rows[8], ['Total', '', '', 4, 200, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 209]);
   const sheet = await roundTrip(options);
   assert.equal(sheet.getCell('B7').value, 209);
   assert.equal(sheet.getCell('B19').value, 200);
+  assert.equal(sheet.getCell('B38').value, '0009');
 });
 
 test('empty GST day-wise export retains all 19 columns with zero totals', async () => {

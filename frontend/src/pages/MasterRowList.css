@@ -33,3 +33,23 @@
   .master-row-actions { justify-content: flex-end; flex-wrap: wrap; }
   .master-row-actions > button, .master-row-actions .master-delete-button { flex: 1 1 100px; justify-content: center; min-height: 44px; }
 }
+
+/* Compact phone rows (Customers, Premises): number | name, badge, details | small Delete on the right.
+   Tapping the row opens Edit (existing row button), so the separate Edit button is hidden on phones only.
+   Tablet and desktop rules above are unchanged. An invisible ::before keeps Delete easy to tap. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :is(.customers-page, .premises-page) .master-row-list { padding: 2px 12px; }
+  :is(.customers-page, .premises-page) .master-row-list > .master-row { flex-direction: row; align-items: center; gap: 10px; padding: 10px 0; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row > .master-row-main { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 10px; padding: 0; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-main > .master-row-number { grid-row: 1 / 3; min-width: 28px; height: 28px; padding-inline: 4px; font-size: 12px; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-main > .master-row-title { gap: 3px; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-main > .master-row-title strong { font-size: 15px; line-height: 1.3; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-title > .master-row-badge { padding: 1px 7px; font-size: 11px; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-main > .master-row-info { grid-column: 2; gap: 1px; font-size: 13px; line-height: 1.35; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-main > .master-row-info small { font-size: 11px; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row > .master-row-actions { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; width: auto; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-actions > button { display: none; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-actions .master-delete-action { display: flex; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-actions .master-delete-button { position: relative; flex: 0 0 auto; justify-content: center; width: auto; min-width: 0; min-height: 32px; height: 32px; padding: 0 10px; gap: 5px; font-size: 12px; }
+  :is(.customers-page, .premises-page) .master-row-list .master-row-actions .master-delete-button::before { content: ''; position: absolute; inset: -6px 0; }
+}

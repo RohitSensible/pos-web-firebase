@@ -39,3 +39,97 @@
   .product-report-page tfoot { display: table-row-group; }
   .product-report-page tr { break-inside: avoid; }
 }
+
+/* Phone view only: same heading and filters as Category Wise (dates load the report directly, no Apply / Reset / Refresh),
+   and products as a compact table — Product (category below) | Qty | Rate | Total.
+   Desktop, tablet and print keep their existing layout. */
+.category-report-page.product-report-page td.product-report-name::after { content: none; }
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :root .category-report-page.product-report-page > .bill-report-filters .bill-filter-buttons { display: none; }
+  :root .bill-report-page.category-report-page.product-report-page > .product-sales-sort { display: none; }
+  /* From / To side by side; search full width below. */
+  :root .bill-report-page.category-report-page.product-report-page > .bill-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .bill-report-page.category-report-page.product-report-page > .bill-report-filters > .bill-search-filter { grid-column: 1 / -1; }
+  /* Product search: keep the input inside its bordered box so all four borders show. */
+  :root .category-report-page.product-report-page > .bill-report-filters .bill-search-filter > div {
+    box-sizing: border-box; height: 44px; overflow: hidden; border-radius: 10px;
+  }
+  :root .category-report-page.product-report-page > .bill-report-filters .bill-search-filter > div > input {
+    height: 100%; min-height: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; font-size: 16px; text-overflow: ellipsis;
+  }
+
+  /* Products table. */
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll {
+    overflow: hidden; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--card, #fff);
+  }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > table.mobile-report-table {
+    display: table; width: 100%; table-layout: auto; border-collapse: collapse; font-size: 12px;
+  }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > table.mobile-report-table > thead {
+    position: static; display: table-header-group; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal;
+  }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > table.mobile-report-table > tbody { display: table-row-group; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > table.mobile-report-table > tfoot { display: table-footer-group; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > table.mobile-report-table tr {
+    display: table-row; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > table.mobile-report-table tr::before { content: none; display: none; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > table.mobile-report-table th {
+    padding: 9px 6px; border: 0; border-bottom: 1px solid var(--line, #e2e8f0);
+    font-size: 10px; font-weight: 600; line-height: 1.3; letter-spacing: .03em; text-align: left; white-space: nowrap; vertical-align: middle;
+  }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td {
+    display: table-cell; width: auto; max-width: none; padding: 9px 6px; border: 0; border-top: 1px solid var(--line, #e2e8f0);
+    color: var(--ink, #173b53); background: transparent; font-size: 12px; line-height: 1.4; text-align: left; vertical-align: top;
+    white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+  }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr:first-child > td { border-top: 0; }
+  :root .category-report-page.product-report-page .bill-table-card .mobile-report-table td[data-label]::before { content: none; display: none; }
+  /* Sr. No., Bills and Share are left out on phones; Category shows under the product name and Avg Rate under the quantity. */
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table :is(th, td):is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(7)) { display: none; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td.product-report-name { width: 100%; overflow-wrap: break-word; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td.product-report-name,
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td:nth-child(2) { padding-left: 10px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(2) { padding-left: 10px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr > td.product-report-name strong { font-size: 12px; font-weight: 600; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr > td.product-report-name::after {
+    content: attr(data-category); display: block; margin-top: 2px; color: var(--muted, #718396); font-size: 11px; font-weight: 500;
+  }
+  /* Qty, Rate and Total: right aligned, never wrapped. */
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table :is(th, td):is(:nth-child(5), :nth-child(6), :nth-child(8)) {
+    text-align: right; white-space: nowrap; overflow-wrap: normal;
+  }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table :is(th, td):nth-child(8) { padding-right: 10px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:is(:nth-child(5), :nth-child(6), :nth-child(8)) { font-size: 0; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(5)::after { content: "Qty"; font-size: 10px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(6)::after { content: "Rate"; font-size: 10px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(8)::after { content: "Total"; font-size: 10px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td:nth-child(6) { display: table-cell !important; } /* the shared mobile rule hides empty cells with !important */
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr > td:nth-child(5) { font-weight: 600; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr > td:nth-child(6) { color: var(--muted, #718396); }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table td.amount strong { font-size: inherit; font-weight: 700; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td {
+    padding: 10px 6px; background: var(--workspace, #f6f8fa); font-size: 13px; font-weight: 700; vertical-align: middle;
+  }
+}
+@media screen and (max-width: 389px) {
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td { padding-left: 4px; padding-right: 4px; font-size: 11px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > thead th { padding-left: 4px; padding-right: 4px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td { font-size: 11px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td.product-report-name { padding-left: 8px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table :is(th, td):nth-child(8) { padding-right: 8px; }
+  :root .category-report-page.product-report-page .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr > td.product-report-name::after { font-size: 10px; }
+}
+
+/* Phone view only (Product Wise): the summary cards become one thin line; the totals are in the table's Total row. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :root .bill-report-page.category-report-page.product-report-page > .bill-summary-grid { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 12px 2px 0; padding: 0; }
+  :root .bill-report-page.category-report-page.product-report-page > .bill-summary-grid > article { display: none; }
+  :root .bill-report-page.category-report-page.product-report-page > .bill-summary-grid > article:is(:nth-child(1), :nth-child(2)) {
+    display: flex; align-items: baseline; gap: 5px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  }
+  :root .bill-report-page.category-report-page.product-report-page > .bill-summary-grid > article > span { display: none; }
+  :root .bill-report-page.category-report-page.product-report-page > .bill-summary-grid > article > div { display: flex; align-items: baseline; gap: 5px; }
+  :root .bill-report-page.category-report-page.product-report-page > .bill-summary-grid small { color: var(--muted, #7c8791); font-size: 12px; font-weight: 500; }
+  :root .bill-report-page.category-report-page.product-report-page > .bill-summary-grid strong { margin: 0; color: var(--ink, #17191c); font-size: 13px; font-weight: 700; }
+}

@@ -54,9 +54,9 @@ function fixture() {
 }
 const status = async (work) => work.then(() => 200, error => error.status ?? 500);
 test('only an active admin profile with the internal email qualifies', () => {
-    assert.equal(isOutletAccessAdmin({ active: true, email: ' SSensibleConnect@gmail.com ', roll: 'Admin' }), true);
+    assert.equal(isOutletAccessAdmin({ active: true, email: ' Datta@Sensible.biz ', roll: 'Admin' }), true);
     for (const profile of [undefined, { active: false, email: INTERNAL_ACCESS_EMAIL, roll: 'admin' }, { active: true, email: INTERNAL_ACCESS_EMAIL, roll: 'user' },
-        { active: true, email: 'owner@example.com', roll: 'admin' }, { active: true, email: '', roll: 'admin' }])
+        { active: true, email: 'owner@example.com', roll: 'admin' }, { active: true, email: 'ssensibleconnect@gmail.com', roll: 'admin' }, { active: true, email: '', roll: 'admin' }])
         assert.equal(isOutletAccessAdmin(profile), false);
 });
 test('every other account is refused for lookup and grant, and nothing is written', async () => {

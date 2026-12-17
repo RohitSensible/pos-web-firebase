@@ -1,45 +1,46 @@
 import { ChevronDown, FileSpreadsheet } from 'lucide-react';
-import { PRODUCT_COLUMNS } from './productCsvPreview.ts';
+import { PRODUCT_COLUMNS, PRODUCT_UNIT_NAMES } from './productCsvPreview.ts';
 import './ExcelSheetInstructions.css';
 import { DemoExcelTemplates } from './DemoExcelTemplates.tsx';
 
 // Illustrations only. Nothing in this component reads outlet data or performs uploads.
 const examples = [
-  ['Basmati Rice', 'बासमती तांदूळ', 120, 120, 140, 95, 'Groceries', 1, 0, '8901000000001', 'number', 0, 'YES', 101],
-  ['Wheat Flour', 'गव्हाचे पीठ', 55, 55, 65, 42, 'Groceries', 1, 5, '8901000000002', 'number', 0, 'YES', 102],
-  ['Sugar', 'साखर', 45, 45, 50, 38, 'Groceries', 1, 5, '8901000000003', 'number', 0, 'YES', 103],
-  ['Cooking Oil', 'खाद्यतेल', 160, 160, 180, 135, 'Groceries', 1, 5, '8901000000004', 'number', 0, 'NO', 104],
+  ['Basmati Rice', 'बासमती तांदूळ', 120, 120, 140, 95, 'Groceries', 1, 0, '8901000000001', 'kg', 0, 'YES', 101],
+  ['Wheat Flour', 'गव्हाचे पीठ', 55, 55, 65, 42, 'Groceries', 1, 5, '8901000000002', 'kg', 0, 'YES', 102],
+  ['Sugar', 'साखर', 45, 45, 50, 38, 'Groceries', 1, 5, '8901000000003', 'kg', 0, 'YES', 103],
+  ['Cooking Oil', 'खाद्यतेल', 160, 160, 180, 135, 'Groceries', 1, 5, '8901000000004', 'liter', 0, 'NO', 104],
   ['Table Salt', 'मीठ', 25, 25, 30, 18, 'Groceries', 1, 0, '8901000000005', 'number', 0, 'NO', 105],
-  ['Red Chilli Powder', 'लाल तिखट', 75, 75, 85, 58, 'Spices', 2, 5, '8901000000006', 'number', 0, 'NO', 106],
-  ['Turmeric Powder', 'हळद', 50, 50, 60, 36, 'Spices', 2, 5, '8901000000007', 'number', 0, 'NO', 107],
-  ['Black Pepper', 'काळी मिरी', 110, 110, 125, 85, 'Spices', 2, 5, '8901000000008', 'number', 0, 'YES', 108],
-  ['Tea Powder', 'चहा पावडर', 140, 140, 160, 112, 'Beverages', 3, 5, '8901000000009', 'number', 0, 'NO', 109],
-  ['Coffee Powder', 'कॉफी पावडर', 180, 180, 200, 145, 'Beverages', 3, 5, '8901000000010', 'number', 0, 'NO', 110],
-  ['Biscuits', 'बिस्किटे', 20, 20, 25, 15, 'Snacks', 4, 18, '8901000000011', 'number', 0, 'NO', 111],
-  ['Noodles', 'नूडल्स', 40, 40, 45, 30, 'Snacks', 4, 12, '8901000000012', 'number', 0, 'NO', 112],
-  ['Soft Drink', 'शीतपेय', 45, 45, 50, 34, 'Beverages', 3, 18, '8901000000013', 'number', 0, 'NO', 113],
+  ['Red Chilli Powder', 'लाल तिखट', 75, 75, 85, 58, 'Spices', 2, 5, '8901000000006', 'gram', 0, 'NO', 106],
+  ['Turmeric Powder', 'हळद', 50, 50, 60, 36, 'Spices', 2, 5, '8901000000007', 'gram', 0, 'NO', 107],
+  ['Black Pepper', 'काळी मिरी', 110, 110, 125, 85, 'Spices', 2, 5, '8901000000008', 'gram', 0, 'YES', 108],
+  ['Tea Powder', 'चहा पावडर', 140, 140, 160, 112, 'Beverages', 3, 5, '8901000000009', 'box', 0, 'NO', 109],
+  ['Coffee Powder', 'कॉफी पावडर', 180, 180, 200, 145, 'Beverages', 3, 5, '8901000000010', 'jar', 0, 'NO', 110],
+  ['Biscuits', 'बिस्किटे', '22.50', '22.50', 25, '17.75', 'Snacks', 4, 18, '8901000000011', 'pcs', 0, 'NO', 111],
+  ['Noodles', 'नूडल्स', 40, 40, 45, 30, 'Snacks', 4, 12, '8901000000012', 'pcs', 0, 'NO', 112],
+  ['Soft Drink', 'शीतपेय', 45, 45, 50, 34, 'Beverages', 3, 18, '8901000000013', 'bottle', 0, 'NO', 113],
   ['Ice Cream', 'आइसक्रीम', 60, 60, 70, 44, 'Dairy', 5, 18, '8901000000014', 'number', 0, 'NO', 114],
-  ['Toor Dal', 'तूर डाळ', 150, 150, 170, 125, 'Groceries', 1, 5, '8901000000015', 'number', 0, 'YES', 115],
-  ['Moong Dal', 'मूग डाळ', 130, 130, 150, 105, 'Groceries', 1, 5, '8901000000016', 'number', 0, 'YES', 116],
-  ['Poha', 'पोहे', 65, 65, 75, 48, 'Groceries', 1, 0, '8901000000017', 'number', 0, 'YES', 117],
-  ['Semolina', 'रवा', 60, 60, 70, 45, 'Groceries', 1, 5, '8901000000018', 'number', 0, 'YES', 118],
-  ['Milk', 'दूध', 30, 30, 32, 25, 'Dairy', 5, 0, '8901000000019', 'number', 0, 'NO', 119],
+  ['Toor Dal', 'तूर डाळ', 150, 150, 170, 125, 'Groceries', 1, 5, '8901000000015', 'kg', 0, 'YES', 115],
+  ['Moong Dal', 'मूग डाळ', 130, 130, 150, 105, 'Groceries', 1, 5, '8901000000016', 'kg', 0, 'YES', 116],
+  ['Poha', 'पोहे', 65, 65, 75, 48, 'Groceries', 1, 0, '8901000000017', 'kg', 0, 'YES', 117],
+  ['Semolina', 'रवा', 60, 60, 70, 45, 'Groceries', 1, 5, '8901000000018', 'kg', 0, 'YES', 118],
+  ['Milk', 'दूध', 30, 30, 32, 25, 'Dairy', 5, 0, '8901000000019', 'ltr', 0, 'NO', 119],
   ['Butter', 'लोणी', 55, 55, 60, 43, 'Dairy', 5, 12, '8901000000020', 'number', 0, 'NO', 120],
 ];
 const widths = [190, 180, 120, 110, 110, 130, 170, 115, 80, 150, 105, 80, 120, 115];
 const numericColumns = new Set([2, 3, 4, 5, 7, 8, 11, 13]);
 const instructions = [
   { title: 'Keep all 14 columns', text: 'Use the headers and order shown, from Product Name to Search Code. Header matching ignores letter case and extra spaces. Keep the header in the first nonblank row.' },
-  { title: 'Save as CSV', text: 'Use UTF-8 CSV (.csv); TSV is also accepted. Maximum 5 MB and 10,000 product rows. XLS and XLSX files are not supported.' },
+  { title: 'Save as CSV', text: 'Use UTF-8 CSV (.csv); TSV is also accepted. Upload with Premises also accepts XLSX. Maximum 5 MB and 10,000 product rows. XLS files are not supported.' },
   { title: 'Match the category name', text: 'Category Name is required. Existing categories are matched by name; new category names are created during upload. The example categories are illustrative, not your POS records.' },
   { title: 'Category number is optional', text: 'Keep the Category No column, but its cells may be blank. Categories are resolved by name, and new categories receive sequential numbers after the outlet’s highest existing number.' },
-  { title: 'Check prices and cell values', text: 'Default Price and Price 1 must match. Fill numeric cells, using zero where applicable. Spaces around values are ignored on import; internal name spaces are preserved. Current CSV checks still reject decimal points and prohibited punctuation.' },
-  { title: 'Start with zero stock', text: 'Stock must be numeric. This uploader currently accepts only 0 opening stock. Unit Type must be number.' },
+  { title: 'Check prices and cell values', text: 'Default Price and Price 1 must match. Fill numeric cells, using zero where applicable. Numeric columns (Default Price, Price 1, MRP Price, Purchase Price, Category No, Tax, Stock) accept decimals such as 120.00 or 99.5; enter plain numbers without ₹ or thousands commas. Other cells must not contain ! @ # $ % ^ & * ( ) / ] \' . , because one such character blocks the whole file. Spaces around values are ignored on import; internal name spaces are preserved.' },
+  { title: 'Start with zero stock', text: 'Stock must be numeric. This uploader currently accepts only 0 opening stock.' },
+  { title: 'Use a POS unit type', text: `Unit Type can be any POS unit: ${PRODUCT_UNIT_NAMES.join(', ')}. Letter case does not matter, and plurals or short forms such as kg, ltr, ml, gm, pcs and nos are accepted. A unit outside this list is shown as an error for correction; new units are not created.` },
   { title: 'Use YES or NO', text: 'Weightable accepts YES or NO, in either letter case. Do not use true, false or a tick mark in the file.' },
   { title: 'Use a configured GST rate', text: 'Tax is the numeric GST percentage configured in the POS, without a % sign. Use 0 only when configured. The example tax rates do not define your tax configuration.' },
   { title: 'Review assigned Search Codes', text: 'Keep the Search Code column. File codes are ignored; the server assigns codes after the outlet’s highest existing numeric code. Preview the final codes before uploading.' },
-  { title: 'Premises are a separate workflow', text: 'Standard upload uses only these 14 columns. The separate premises template adds Premises 1, Premises 2 and Premises 3 after Search Code. Each numbered column contains a separate selling price. Keep two columns or add more in numbered order; a single Premises column is also accepted for local preview. Premises cannot currently be verified or saved because the product model has no premises association.' },
-  { title: 'Resolve repeated products', text: 'Names alone do not identify duplicates. Otherwise identical product rows are rejected even if their Search Codes differ. Existing matching products are not overwritten.' },
+  { title: 'Premises are a separate workflow', text: 'Standard upload uses only these 14 columns. For premises-wise prices, use Upload with Premises: after Search Code, add one column per premises, named after it (for example AC Table, Non AC Table), holding that premises’ selling price. Prices may have decimals but cannot be blank or negative. Existing premises are matched by name; new premises names are created on upload. The premises template has Premises 1, Premises 2 and Premises 3 placeholder headers: rename them to your premises names, because numbered or single Premises columns can be previewed but not saved.' },
+  { title: 'Repeated rows are skipped', text: 'If the same product appears more than once with identical values, the first row is uploaded and the later copies are skipped; the preview and the result show how many were skipped. Search Code and Category No differences do not make a row different. Rows with the same name but a different price, MRP, purchase price, tax, unit, barcode or regional name are separate products and are all uploaded. Existing matching products are not overwritten.' },
 ];
 
 export function ExcelSheetInstructions() {

@@ -23,7 +23,7 @@ export function ActionPopup({ title, children, footer, onCancel, busy = false, c
   </dialog>;
 }
 
-export function ActionConfirmation({ action, item, onConfirm, onCancel, busy = false, error, children, title, confirmLabel, cancelDisabled = false, className = '' }: {
+export function ActionConfirmation({ action, item, onConfirm                                                 , onCancel, busy = false, error, children, title, confirmLabel, cancelDisabled = false, className = '' }: {
   action: string; item: string; onConfirm: () => void; onCancel: () => void; busy?: boolean; error?: string | undefined;
   cancelDisabled?: boolean; children?: ReactNode; title?: string | undefined; confirmLabel?: string | undefined; className?: string;
 }) {

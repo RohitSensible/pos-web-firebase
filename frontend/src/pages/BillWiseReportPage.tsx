@@ -5,6 +5,7 @@ import { printDocument } from '../utils/printDocument.ts';
 import { gstDetailRows, loadGstExportBills, gstBillSummary } from '../utils/gstExcel.ts';
 import { downloadReportExcel, billRange, sumPayments } from '../utils/reportExcel.ts';
 import { useReportSearch } from './useReportSearch.ts';
+import { useAutoApplyFilters } from './useAutoApplyFilters.ts';
 import { ReportDateInput } from './ReportDateInput.tsx';
 import { isProvided, tableLabel } from './billReceipt.ts';
 import { reportDateError } from './reportDates.ts';
@@ -219,6 +220,8 @@ export const BillWiseReportPage = ({ outlet, token, onSessionExpired, reportName
     setAppliedFilters({ ...filters, search: filters.search.trim() });
   };
 
+  useAutoApplyFilters(`${filters.startDate}|${filters.endDate}|${filters.paymentType}`, `${appliedFilters.startDate}|${appliedFilters.endDate}|${appliedFilters.paymentType}`, applyFilters);
+
   const resetFilters = () => {
     const reset = { ...initialFilters, startDate: todayId(), endDate: todayId() };
     setFilters(reset);
@@ -319,7 +322,7 @@ export const BillWiseReportPage = ({ outlet, token, onSessionExpired, reportName
         {!loading && error && <div className="bill-report-state error"><strong>{error}</strong><button type="button" onClick={() => setReloadKey(value => value + 1)}><RefreshCw /> Retry</button></div>}
         {!loading && !error && report?.bills.length === 0 && <div className="bill-report-state"><ReceiptText /><strong>No bills found for these filters.</strong><p>Choose another date or clear some filters.</p></div>}
         {!loading && !error && report && report.bills.length > 0 && (
-          <div className="bill-table-scroll"><table className="mobile-report-table"><thead><tr><th className="report-serial-number" scope="col">Sr. No.</th><th>Bill No.</th><th>Date / Time</th><th>Payment Mode</th><th>Bill Type</th><th>Shift</th><th className="amount">Amount</th></tr></thead><tbody>{displayedBills.map((bill, index) => <tr key={bill.documentId} onClick={event => { event.currentTarget.focus(); setSelectedBill(bill); }} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') setSelectedBill(bill); }}><td data-label="Sr. No." className="report-serial-number">{(report.pagination.page - 1) * report.pagination.pageSize + index + 1}</td><td data-label="Bill No." data-mobile-primary="true"><strong>{bill.billNo}</strong></td><td data-label="Date / Time">{dateTime(bill.createdDate)}</td><td data-label="Payment Mode"><div className="payment-tags">{bill.paymentModes.length ? bill.paymentModes.map(mode => <span key={mode}>{labelPayment(mode)}</span>) : <span>Unspecified</span>}</div></td><td data-label="Bill Type">{bill.billType}</td><td data-label="Shift">{bill.shiftId || '—'}</td><td data-label="Amount" className="amount"><strong>{money(bill.finalTotal)}</strong></td></tr>)}</tbody></table></div>
+          <div className="bill-table-scroll"><table className="mobile-report-table"><thead><tr><th className="report-serial-number" scope="col">Sr. No.</th><th>Bill No.</th><th>Date / Time</th><th>Payment Mode</th><th>Bill Type</th><th>Shift</th><th className="amount">Amount</th></tr></thead><tbody>{displayedBills.map((bill, index) => <tr key={bill.documentId} onClick={event => { event.currentTarget.focus(); setSelectedBill(bill); }} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') setSelectedBill(bill); }}><td data-label="Sr. No." className="report-serial-number">{(report.pagination.page - 1) * report.pagination.pageSize + index + 1}</td><td data-label="Bill No." data-mobile-primary="true" data-date={dateTime(bill.createdDate)}><strong>{bill.billNo}</strong></td><td data-label="Date / Time">{dateTime(bill.createdDate)}</td><td data-label="Payment Mode" data-bill-type={bill.billType}><div className="payment-tags">{bill.paymentModes.length ? bill.paymentModes.map(mode => <span key={mode}>{labelPayment(mode)}</span>) : <span>Unspecified</span>}</div></td><td data-label="Bill Type">{bill.billType}</td><td data-label="Shift">{bill.shiftId || '—'}</td><td data-label="Amount" className="amount"><strong>{money(bill.finalTotal)}</strong></td></tr>)}</tbody></table></div>
         )}
         {!loading && !error && report && report.pagination.totalItems > 0 && <div className="bill-pagination"><span>Showing {(report.pagination.page - 1) * report.pagination.pageSize + 1}–{Math.min(report.pagination.page * report.pagination.pageSize, report.pagination.totalItems)} of {report.pagination.totalItems}</span><div><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}><ChevronLeft /></button><strong>Page {page} of {report.pagination.totalPages}</strong><button type="button" disabled={page >= report.pagination.totalPages} onClick={() => setPage(value => value + 1)}><ChevronRight /></button></div></div>}
       </div>

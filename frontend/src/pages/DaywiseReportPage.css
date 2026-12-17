@@ -83,3 +83,130 @@
   .daywise-report-page .bill-report-state { padding: 24px 16px; font-size: 13px; line-height: 1.5; }
   .daywise-report-page .bill-report-state strong { font-weight: 600; }
 }
+
+/* Phone only: compact Day Wise layout. Date selection sits top-right beside the title, the day
+   summary reads as a label/value list, and each bill is one list entry with its product lines.
+   Desktop, tablet and print keep their existing layout. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :root .daywise-report-page { position: relative; }
+  :root .daywise-report-page .bill-report-heading > div:first-child { min-height: 88px; }
+  :root .daywise-report-page .bill-report-heading > div:first-child > :is(h1, p) { padding-right: 140px; }
+  :root .daywise-report-page .bill-report-filters {
+    position: absolute; top: 14px; right: 0; z-index: 2;
+    display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 132px;
+    margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  }
+  :root .daywise-report-page .bill-report-filters > label { gap: 0; }
+  :root .daywise-report-page .bill-report-filters > label > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  :root .daywise-report-page .bill-report-filters .report-date-trigger { height: 36px; padding: 0 8px; font-size: 12px; }
+  :root .daywise-report-page .bill-report-filters .report-date-trigger > span { white-space: nowrap; }
+  :root .daywise-report-page .bill-report-filters .bill-filter-buttons { display: flex; flex-wrap: nowrap; gap: 6px; }
+  :root .daywise-report-page .bill-report-filters .bill-filter-buttons button {
+    flex: 1 1 0; min-width: 0; height: 30px; min-height: 30px; padding: 0 6px; gap: 4px;
+    font-size: 11px; line-height: 1; white-space: nowrap;
+  }
+  :root .daywise-report-page .bill-report-filters .bill-filter-buttons button svg { width: 12px; height: 12px; }
+  :root .daywise-report-page .bill-summary-grid { margin-top: 14px; }
+
+  /* Day summary: one list per row (day, then total). */
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .bill-table-scroll > .mobile-report-table { gap: 10px; }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr {
+    grid-template-columns: minmax(0, 1fr); gap: 0; padding: 4px 14px;
+  }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .bill-table-scroll > .mobile-report-table > tfoot > tr {
+    border-color: color-mix(in srgb, var(--blue, #3567f0) 22%, var(--line, #e2e8f0));
+    background: color-mix(in srgb, var(--blue, #3567f0) 5%, var(--card, #fff));
+    box-shadow: inset 3px 0 0 var(--blue, #3567f0);
+  }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td {
+    flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 5px 0; border-top: 1px solid color-mix(in srgb, var(--line, #e2e8f0) 80%, transparent);
+    color: var(--ink, #173b53); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right;
+  }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .mobile-report-table td[data-label]::before { font-size: 12px; text-align: left; }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td[data-mobile-primary] {
+    padding: 8px 0 9px; border-top: 0; font-size: 14px; text-align: left;
+  }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .mobile-report-table td[data-mobile-primary]::before { display: none; }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .mobile-report-table td[data-mobile-primary] small { color: var(--muted, #718396); font-size: 12px; font-weight: 500; }
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .mobile-report-table td[data-label="Total Sale"] { font-weight: 700; color: var(--ink, #173b53); }
+
+  /* The Total row repeats the single day's figures exactly; hidden on phones. */
+  :root .daywise-report-page .bill-table-card:not(.daywise-bills-card) .bill-table-scroll > .mobile-report-table > tfoot { display: none; }
+
+  /* Bills & Products: a compact table. Bill No. and Bill Total span each bill's product lines.
+     Date / Time, Payment, Rate and Product Total collapse to zero width (all shown in the bill details on tap), so the
+     footer's existing column span still lines up. */
+  :root .daywise-report-page .daywise-bills-card h2 { padding: 12px 2px 10px; font-size: 14px; }
+  :root .daywise-report-page .daywise-bills-card h2 small { font-size: 12px; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll {
+    overflow: hidden; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--card, #fff);
+  }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > table.mobile-report-table {
+    display: table; width: 100%; table-layout: auto; border-collapse: collapse; font-size: 12px;
+  }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > table.mobile-report-table > thead {
+    position: static; display: table-header-group; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal;
+  }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > table.mobile-report-table > tbody { display: table-row-group; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > table.mobile-report-table > tfoot { display: table-footer-group; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > table.mobile-report-table tr {
+    display: table-row; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > table.mobile-report-table tr::before { content: none; display: none; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > table.mobile-report-table th {
+    padding: 9px 6px; border: 0; border-bottom: 1px solid var(--line, #e2e8f0);
+    font-size: 10px; font-weight: 600; line-height: 1.3; letter-spacing: .03em; text-align: left; white-space: nowrap; vertical-align: middle;
+  }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td {
+    display: table-cell; width: auto; max-width: none; padding: 9px 6px; border: 0; border-top: 1px solid color-mix(in srgb, var(--line, #e2e8f0) 70%, transparent);
+    color: var(--ink, #173b53); background: transparent; font-size: 12px; line-height: 1.4; text-align: left; vertical-align: top;
+    white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+  }
+  :root .daywise-report-page .daywise-bills-card .mobile-report-table td[data-label]::before { content: none; display: none; }
+  /* A new bill starts with a stronger separator; its extra product lines use a light one. */
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr:not([data-report-context]) > td { border-top-color: var(--line, #e2e8f0); }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr:first-child > td { border-top: 0; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr[data-report-context] > td { border-top-style: dashed; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr > td[data-label="Bill No."] { font-weight: 600; white-space: nowrap; overflow-wrap: normal; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr > td[data-label="Product"] { font-weight: 500; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr > td[data-label="Bill No."] strong { font-weight: 600; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(8)) { text-align: right; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr > td:is([data-label="Qty"], [data-label="Product Total"], [data-label="Bill Total"]) { text-align: right; white-space: nowrap; overflow-wrap: normal; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr > td[data-label="Bill Total"] { font-weight: 700; }
+
+  /* Collapsed columns: Date / Time (2), Payment (3), Rate (6), Product Total (7). */
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > thead th:is(:nth-child(2), :nth-child(3), :nth-child(6), :nth-child(7)),
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody td:is([data-label="Date / Time"], [data-label="Payment"], [data-label="Rate"], [data-label="Product Total"]) {
+    width: 0; max-width: 0; padding: 0; border-left: 0; border-right: 0; overflow: hidden; color: transparent; font-size: 0; line-height: 0;
+  }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="Payment"] > * { display: none; }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tbody > tr:focus-visible > td { background: color-mix(in srgb, var(--blue, #3567f0) 8%, transparent); }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td {
+    padding: 10px 5px; border-top: 1px solid var(--line, #e2e8f0);
+    background: var(--workspace, #f6f8fa); font-size: 13px; font-weight: 700; vertical-align: middle;
+  }
+  :root .daywise-report-page .daywise-bills-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td[data-label="Bill Total"] { text-align: right; white-space: nowrap; font-weight: 700; }
+}
+
+/* Phone view only: no Apply / Reset / Refresh buttons (see useAutoApplyFilters). */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  /* The date applies as soon as it changes: no Refresh on phones (Today stays). */
+  :root .bill-report-page.daywise-report-page > .bill-report-filters > .bill-filter-buttons > button.apply { display: none; }
+}
+
+/* All screen sizes: filters apply as soon as they change (see useAutoApplyFilters), so there are no
+   Apply / Reset / Refresh buttons. */
+@media screen {
+  /* The date applies on change; Today stays. */
+  .bill-report-page.daywise-report-page > .bill-report-filters > .bill-filter-buttons > button.apply { display: none; }
+}
+
+/* Phone view only: the day summary card (date, bills, cash, digital, credit, expenses, total) is hidden;
+   the summary cards above already show the day's totals. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  /* Only when it holds the summary table: loading, error and no-data messages still show. */
+  :root .bill-report-page.daywise-report-page > .bill-table-card:not(.daywise-bills-card):has(> .bill-table-scroll) { display: none; }
+}

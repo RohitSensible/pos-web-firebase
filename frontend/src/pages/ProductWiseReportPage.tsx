@@ -146,6 +146,18 @@ export const ProductWiseReportPage = ({ outlet, token, onSessionExpired, reportN
     setAppliedFilters({ ...filters, search: filters.search.trim() });
   };
 
+  const changeDate = (key: 'startDate' | 'endDate', value: string) => {
+    setFilters(current => ({ ...current, [key]: value }));
+    const next = { ...filters, [key]: value };
+    const dateError = reportDateError(next.startDate, next.endDate);
+    if (dateError) {
+      setValidationError(dateError);
+      return;
+    }
+    setValidationError('');
+    setAppliedFilters(current => ({ ...current, startDate: next.startDate, endDate: next.endDate }));
+  };
+
   const resetFilters = () => {
     const reset = { ...initialFilters, startDate: todayId(), endDate: todayId() };
     setValidationError('');
@@ -196,8 +208,8 @@ export const ProductWiseReportPage = ({ outlet, token, onSessionExpired, reportN
       </div>
 
       <div className="bill-report-filters category-product-search-filters">
-        <label><span>From date</span><ReportDateInput aria-label="From date" value={filters.startDate} onChange={value => setFilters(current => ({ ...current, startDate: value }))} /></label>
-        <label><span>To date</span><ReportDateInput aria-label="To date" value={filters.endDate} onChange={value => setFilters(current => ({ ...current, endDate: value }))} /></label>
+        <label><span>From date</span><ReportDateInput aria-label="From date" value={filters.startDate} onChange={value => changeDate('startDate', value)} /></label>
+        <label><span>To date</span><ReportDateInput aria-label="To date" value={filters.endDate} onChange={value => changeDate('endDate', value)} /></label>
         <label className="bill-search-filter"><span>Product search</span><div><Search /><input value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }} placeholder="Product code, name or category" /></div></label>
         <div className="bill-filter-buttons"><button type="button" className="apply" onClick={applyFilters}><Filter /> Apply</button><button type="button" onClick={resetFilters}><X /> Reset</button><button type="button" aria-label="Refresh report" onClick={() => setReloadKey(value => value + 1)}><RefreshCw /> Refresh</button></div>
       </div>
@@ -241,7 +253,7 @@ export const ProductWiseReportPage = ({ outlet, token, onSessionExpired, reportN
                 </tr></thead>
                 <tbody>{displayedProducts.map((product, index) => <tr key={product.productId}>
                   <td data-label="Sr. No." className="report-serial-number">{index + 1}</td>
-                  <td data-label="Product" data-mobile-primary="true" className="product-report-name"><strong>{product.name}</strong></td>
+                  <td data-label="Product" data-mobile-primary="true" data-category={product.category} className="product-report-name"><strong>{product.name}</strong></td>
                   <td data-label="Category">{product.category}</td>
                   <td data-label="Bills">{product.billCount}</td>
                   <td data-label="Quantity">{quantity(product.quantity)}</td>

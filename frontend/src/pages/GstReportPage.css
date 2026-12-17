@@ -104,3 +104,105 @@
   section.bill-report-page.gst-report-page .bill-report-filters .bill-filter-buttons { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: nowrap; }
   section.bill-report-page.gst-report-page .bill-report-filters .bill-filter-buttons button { flex: 0 0 auto; }
 }
+
+/* Phone view only (GST Report): bills as a compact table — Bill No. | Product | Tax % | Price (taxable value) | Total (incl. GST).
+   All cells share one grid (rows use display: contents) so the existing colSpan totals row stays aligned. Date, tax type, CGST, SGST and
+   total GST are in the bill details on tap. Filters apply as soon as they change (no Apply / Reset / Refresh) and the
+   Shift filter is hidden. Desktop, tablet and print keep their existing layout. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--card, #fff); }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table { display: grid; grid-template-columns: auto minmax(3.8em, 1fr) auto auto auto; gap: 0; width: 100%; min-width: 0; font-size: 12px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > colgroup { display: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead { position: static; display: contents; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) { display: contents; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table tr { display: contents; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr { cursor: pointer; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td { border: 0; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr > td { border-top: 1px solid var(--line, #e2e8f0); }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr:first-child > td { border-top: 0; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr.gst-print-only-row { display: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody > tr:focus-visible > td { background: color-mix(in srgb, var(--blue, #3567f0) 8%, transparent); }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table tr::before { content: none; display: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table th {
+    display: block; min-width: 0; padding: 9px 4px; border: 0; border-bottom: 1px solid var(--line, #e2e8f0);
+    font-size: 10px; font-weight: 600; line-height: 1.3; letter-spacing: .03em; text-align: left; white-space: nowrap;
+  }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td {
+    display: block; grid-column: auto; order: 0; width: auto; min-width: 0; max-width: none; margin: 0; padding: 9px 4px;
+    color: var(--ink, #173b53); background: transparent; font-size: 12px; line-height: 1.4; text-align: left;
+    white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+  }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table td[data-label]::before { content: none; display: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table td strong { font-size: inherit; font-weight: 600; }
+  /* Shown: Bill No., Product Name, GST Rates, Taxable Value, Amount incl. GST. */
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:is(:nth-child(2), :nth-child(4), :nth-child(7), :nth-child(8), :nth-child(9)),
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td:is([data-label="Date / Time"], [data-label="Tax Type"], [data-label="CGST"], [data-label="SGST"], [data-label="Total GST"]),
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot td:is(:nth-child(2), [data-label="CGST"], [data-label="SGST"], [data-label="Total GST"]) { display: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table :is(th, td):first-child { padding-left: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > :is(thead, tbody) > tr > :is(:nth-child(6), :nth-child(10)),
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot td:is([data-label="Taxable Value"], [data-label="Amount incl. GST"]) { text-align: right; white-space: nowrap; overflow-wrap: normal; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > :is(thead, tbody) > tr > :nth-child(10),
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot td[data-label="Amount incl. GST"] { padding-right: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:is(:nth-child(1), :nth-child(3), :nth-child(5), :nth-child(6), :nth-child(10)) { font-size: 0; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(1)::after { content: "Bill No."; font-size: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:is(:nth-child(1), :nth-child(3)) { white-space: normal; overflow: hidden; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(3)::after { content: "Product"; font-size: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(5)::after { content: "Tax %"; font-size: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(6)::after { content: "Price"; font-size: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(10)::after { content: "Total"; font-size: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="Product Name"] { overflow-wrap: break-word; }
+  /* Bill No., Tax %, Price and Total never shrink below their text; Product takes the remaining width. */
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:is(:nth-child(5), :nth-child(6), :nth-child(10)),
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td:is([data-label="Bill No."], [data-label="GST Rates"], [data-label="Taxable Value"], [data-label="Amount incl. GST"]),
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot td:is([data-label="Taxable Value"], [data-label="Amount incl. GST"]) { min-width: max-content; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="Product Name"] .gst-product-names { display: block; margin: 0; padding: 0; list-style: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="Product Name"] .gst-product-names li + li { margin-top: 2px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="GST Rates"] .payment-tags { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="GST Rates"] .payment-tags span { padding: 0; border-radius: 0; color: var(--muted, #718396); background: none; font-size: 11px; font-weight: 600; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="Taxable Value"] { color: var(--muted, #718396); font-size: 11px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tbody td[data-label="Amount incl. GST"] strong { font-weight: 700; }
+  /* Totals row: "Total" spans Bill No., Product and Tax %. */
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td { padding-top: 10px; padding-bottom: 10px; border-top: 1px solid var(--line, #e2e8f0); background: var(--workspace, #f6f8fa); font-size: 12px; font-weight: 700; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td:first-child { grid-column: 1 / 4; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td[data-label="Taxable Value"] { grid-column: 4; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td[data-label="Amount incl. GST"] { grid-column: 5; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot > tr > td strong { font-weight: 700; }
+
+  /* Filters: From / To side by side, then Tax type and Bill search side by side. No Shift, Apply, Reset or Refresh. */
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters > .bill-filter-buttons,
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters > label:nth-of-type(3) { display: none; }
+  :root section.bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root section.bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters > label:nth-of-type(4) { grid-column: 1; }
+  :root section.bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters > label:nth-of-type(5) { grid-column: 2; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters label:nth-of-type(5) > div { box-sizing: border-box; height: 44px; overflow: hidden; border-radius: 10px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters label:nth-of-type(5) > div > input {
+    height: 100%; min-height: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; font-size: 16px; text-overflow: ellipsis;
+  }
+}
+@media screen and (max-width: 389px) {
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > :is(tbody, tfoot) > tr > td { padding-left: 3px; padding-right: 3px; font-size: 11px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table th { padding-left: 3px; padding-right: 3px; letter-spacing: 0; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th::after { letter-spacing: 0; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > thead th:nth-child(3)::after { font-size: 9px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table :is(th, td):first-child { padding-left: 8px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > :is(thead, tbody) > tr > :nth-child(10), :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) .bill-table-card .bill-table-scroll > .mobile-report-table > tfoot td[data-label="Amount incl. GST"] { padding-right: 8px; }
+}
+
+/* Phone view only (GST Report): the summary cards become one thin line; the totals are in the table's Total row. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-summary-grid { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 12px 2px 0; padding: 0; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-summary-grid > article { display: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-summary-grid > article:is(:nth-child(2), :nth-child(4)) {
+    display: flex; align-items: baseline; gap: 5px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-summary-grid > article > span { display: none; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-summary-grid > article > div { display: flex; align-items: baseline; gap: 5px; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-summary-grid small { color: var(--muted, #7c8791); font-size: 12px; font-weight: 500; }
+  :root .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-summary-grid strong { margin: 0; color: var(--ink, #17191c); font-size: 13px; font-weight: 700; }
+}
+
+/* All screen sizes: filters apply as soon as they change (see useAutoApplyFilters), so there are no
+   Apply / Reset / Refresh buttons. */
+@media screen {
+  .bill-report-page.gst-report-page:not(.gst-daywise-report-page) > .bill-report-filters > .bill-filter-buttons { display: none; }
+}

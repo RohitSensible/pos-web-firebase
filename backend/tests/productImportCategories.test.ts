@@ -120,7 +120,9 @@ test('invalid product values or categories stop before category writes', async (
   for (const [column,value] of [[3,'25'],[8,'99'],[6,''],[7,'invalid']] as const) {
     const f=fixture(), bad=[...row];bad[column]=value;assert.equal((await f.upload(csv([bad]))).success,false);assert.equal(f.events.length,0);
   }
-  const f=fixture();assert.equal((await f.upload(csv([row,row]))).success,false);assert.equal(f.events.length,0);
+});
+test('exact repeated rows import one product and skip the later copies', async () => {
+  const f=fixture();const result=await f.upload(csv([row,row,row]));assert.equal(result.success,true);assert.equal(result.created,1);
 });
 test('category creation failure or ambiguous commit prevents all products; retry reuses committed categories', async () => {
   const failed=fixture();failed.failCategories();const result=await failed.upload();assert.equal(result.success,false);assert.equal(result.created,0);assert.equal(result.failedRows,1);assert.equal(failed.events.length,0);

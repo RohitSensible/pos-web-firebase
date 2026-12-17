@@ -165,6 +165,7 @@ export function PremisesPage({ outlet, token, onSessionExpired, onClose }: {
             <div><PageHeading as="h3" id="premise-title">{editing ? 'Edit Premises' : 'Premise Details'}</PageHeading><p>{editing ? 'Edit' : 'Create'} premises.</p></div></div>
           <div className="master-form-header-actions"><button type="button" className="btn-secondary" disabled={saving} onClick={() => setDraft(null)}>Cancel</button>
             <button type="submit" className="btn-primary-add" disabled={saving || !data || (!editing && !data.userAccounts.length)}>{saving ? 'Saving…' : editing ? 'Update' : 'Create Premises'}</button>
+            {editing && !saving && <span className="master-form-mobile-delete"><OutletMasterDeleteButton outletId={outlet.id} token={token} collection="premises" documentId={editing.documentId} name={text(editing.fields.name)} onSessionExpired={onSessionExpired} onDeleted={() => { setData(current => current ? { ...current, premises: current.premises.filter(premise => premise.documentId !== editing.documentId) } : current); setDraft(null); setNotice('Premises deleted successfully.'); }} /></span>}
             <button type="button" className="modal-close-btn" aria-label="Close premises form" disabled={saving} onClick={() => setDraft(null)}><X size={18} /></button></div>
         </div>
         <fieldset className="premises-fields" disabled={saving}>

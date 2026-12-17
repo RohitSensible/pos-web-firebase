@@ -24,6 +24,31 @@ const NUMBER_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const PROHIBITED_CELL_CHARACTERS = new Set("!@#$%^&*()/]'.,");
 const NAME_COLUMNS = [0, 1, 6];
 
+// Existing POS units (backend PRODUCT_UNITS ids; Android unit table). Upload accepts the unit
+// name, plural or common short form in any letter case and stores the existing unitId.
+// No new units are created: a value outside this list is reported for correction.
+const PRODUCT_UNIT_ALIASES: readonly (readonly [number, readonly string[]])[] = [
+  [0, ['kilogram', 'kilograms', 'kilo', 'kilos', 'kg', 'kgs']],
+  [1, ['liter', 'liters', 'litre', 'litres', 'l', 'lt', 'ltr', 'ltrs']],
+  [2, ['number', 'numbers', 'nos', 'num']],
+  [3, ['millilitre', 'millilitres', 'milliliter', 'milliliters', 'ml']],
+  [4, ['box', 'boxes']],
+  [5, ['tin', 'tins']],
+  [6, ['jar', 'jars']],
+  [7, ['bottle', 'bottles', 'btl']],
+  [8, ['gram', 'grams', 'g', 'gm', 'gms']],
+  [9, ['meter', 'meters', 'metre', 'metres', 'm', 'mtr']],
+  [10, ['dozen', 'dozens', 'doz']],
+  [11, ['bag', 'bags']],
+  [12, ['piece', 'pieces', 'pc', 'pcs']],
+];
+export const PRODUCT_UNIT_NAMES = ['Kilogram', 'Liter', 'Number', 'Millilitre', 'Box', 'Tin', 'Jar', 'Bottle', 'Gram', 'Meter', 'Dozen', 'Bag', 'Piece'] as const;
+export const UNIT_TYPE_ERROR = `Use a supported Unit Type: ${PRODUCT_UNIT_NAMES.join(', ')} (short forms such as kg, ltr, ml, gm and pcs also work).`;
+export function productUnitId(value: string | undefined): number | null {
+  const key = (value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return PRODUCT_UNIT_ALIASES.find(([, names]) => names.includes(key))?.[0] ?? null;
+}
+
 export interface RowIssue {
   column: string;
   message: string;
@@ -163,8 +188,11 @@ export function parseProductCsv(source: string, mode: ProductUploadMode = 'stand
         // Preserve original preview cells, allowing padding and ordinary name spaces.
         if (whitespace && (characterIndex < contentStart || characterIndex >= contentEnd)) continue;
         if (character === ' ' && (NAME_COLUMNS.includes(columnIndex) || mode === 'premises' && columnIndex >= PRODUCT_COLUMNS.length)) continue;
-        // Named and numbered premises columns contain prices; decimal points are valid there.
-        if ((numberedPremises || namedPremises.length > 0) && columnIndex >= PRODUCT_COLUMNS.length && character === '.' && NUMBER_PATTERN.test(cell.trim())) continue;
+        // Numeric product columns and premises price columns hold amounts; a decimal point is valid
+        // there when the whole cell is a number (e.g. 120.00). It stays prohibited in text columns.
+        const decimalColumn = NUMERIC_COLUMNS.includes(columnIndex)
+          || (numberedPremises || namedPremises.length > 0) && columnIndex >= PRODUCT_COLUMNS.length;
+        if (decimalColumn && character === '.' && NUMBER_PATTERN.test(cell.trim())) continue;
         if (!whitespace && !PROHIBITED_CELL_CHARACTERS.has(character)) continue;
         const codePoint = `U+${character.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
         const label = whitespace ? `whitespace (${codePoint})` : `prohibited character ${JSON.stringify(character)}`;
@@ -228,7 +256,7 @@ export function parseProductCsv(source: string, mode: ProductUploadMode = 'stand
       if (weightable && weightable !== 'yes' && weightable !== 'no') row.errors.push({ column: 'Weightable', message: 'Use the source yes/no format.' });
       if (mode === 'premises') {
         if (Number(cells[2]) !== Number(cells[3])) row.errors.push({ column: 'Price 1', message: 'Price 1 must equal Default Price.' });
-        if (cells[10]?.trim().toLowerCase() !== 'number') row.errors.push({ column: 'Unit Type', message: 'Product imports currently support only number (any letter case).' });
+        if (productUnitId(cells[10]) === null) row.errors.push({ column: 'Unit Type', message: UNIT_TYPE_ERROR });
         if (Number(cells[11]) !== 0) row.errors.push({ column: 'Stock', message: 'Only zero opening stock is supported.' });
         if (!weightable) row.errors.push({ column: 'Weightable', message: 'Use YES or NO.' });
         if (!cells[6]?.trim()) row.errors.push({ column: 'Category Name', message: 'Category Name is required.' });

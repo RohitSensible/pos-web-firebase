@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { validateProductImport, checkAuthorizedProductImport, persistProductImport, productIdentity, allocateProductCodes, assertPreviewCodes, numericSearchCode, PRODUCT_IMPORT_WRITES_ENABLED, type ImportValidationDependencies, type ImportWriter, type ImportDocument } from '../src/productImportValidation.js';
+import { defaultProductShortName } from '../../shared/productShortName.js';
 import { PRODUCT_COLUMNS } from '../../frontend/src/pages/productCsvPreview.js';
 const row = ['PAPAD ROASTED', 'PAPAD ROASTED', '20', '20', '0', '0', 'PAPAD', '1', '0', '0001', 'number', '0', 'no', '1'];
 const source = (rows = [row]) => [PRODUCT_COLUMNS.join(','), ...rows.map(c => c.join(','))].join('\n');
@@ -46,6 +47,7 @@ test('maps all source columns to the supplied existing fields and approved narro
   assert.equal(f.currentStock, 0); assert.equal(f.weighable, false); assert.equal(f.code, 1);
   assert.equal(f.active, false); assert.equal(f.stockable, false); assert.equal(f.reorderLevel, 0);
   assert.equal(f.onlineSynced, false); assert.equal(f.selected, false);
+  assert.equal(f.shortName, defaultProductShortName(row[0]!)); assert.match(String(f.shortName), /^[^a-z]+$/);
 });
 
 test('blank Category No resolves by name and a blank Search Code receives the next outlet code', async () => {
@@ -66,7 +68,7 @@ test('blank Category No resolves by name and a blank Search Code receives the ne
 });
 
 test('different Price 1, unsupported units, nonzero stock and missing numerics block every write', () => {
-  for (const [column, value] of [[3, '30'], [10, 'kg'], [11, '5'], [2, '']] as const) {
+  for (const [column, value] of [[3, '30'], [10, 'carton'], [11, '5'], [2, '']] as const) {
     const bad = [...row]; bad[column] = value;
     const result = validateProductImport(source([row, bad]), categories, taxes);
     assert.equal(result.canUpload, false); assert.equal(result.documents.length, 0);
@@ -121,10 +123,29 @@ test('authentication, active profile and outlet authorization reject unsafe requ
   assert.equal((await checkAuthorizedProductImport('user', 'outlet', source(), deps)).status, 200);
 });
 
-test('repetitions are rejected even when Excel Search Codes differ', () => {
-  assert.equal(validateProductImport(source([row, row]), categories, taxes).canUpload, false);
+test('exact repeats are skipped (first row kept) even when Excel Search Codes differ', () => {
+  const same = validateProductImport(source([row, row]), categories, taxes);
+  assert.equal(same.canUpload, true);
+  assert.deepEqual(same.documents.map(d => d.rowNumber), [2]);
+  assert.deepEqual(same.duplicates, [{ rowNumber: 3, duplicateOf: 2 }]);
+  assert.ok(same.rows.every(r => !r.errors.length));
   const other = [...row]; other[13] = '2';
-  assert.equal(validateProductImport(source([row, other]), categories, taxes).canUpload, false);
+  const coded = validateProductImport(source([row, other, row]), categories, taxes);
+  assert.equal(coded.canUpload, true);
+  assert.deepEqual(coded.documents.map(d => d.rowNumber), [2]);
+  assert.deepEqual(coded.duplicates, [{ rowNumber: 3, duplicateOf: 2 }, { rowNumber: 4, duplicateOf: 2 }]);
+});
+
+test('the same product name with a different price, MRP or other field is kept as its own product', () => {
+  const pricier = [...row]; pricier[2] = '25'; pricier[3] = '25';
+  const mrp = [...row]; mrp[4] = '30';
+  const regional = [...row]; regional[1] = 'Other';
+  const result = validateProductImport(source([row, pricier, mrp, regional, pricier]), categories, taxes);
+  assert.equal(result.canUpload, true);
+  assert.deepEqual(result.documents.map(d => d.rowNumber), [2, 3, 4, 5]);
+  assert.deepEqual(result.documents.map(d => d.fields.price), [20, 25, 20, 20]);
+  assert.deepEqual(result.duplicates, [{ rowNumber: 6, duplicateOf: 3 }]);
+  assert.equal(new Set(allocateProductCodes('outlet', result.documents, []).map(d => d.fields.code)).size, 4);
 });
 
 test('approved import is enabled; a disabled writer still performs no read or write calls', async () => {
@@ -316,4 +337,20 @@ test('lowercase padded headers and padded cells import clean values with existin
   assert.equal(fields.barcode, '0001');
   assert.equal(fields.weighable, false);
   assert.equal(fields.unitId, 2);
+});
+
+test('Unit Type accepts every existing POS unit by name or short form and stores its existing unitId', async () => {
+  const { PRODUCT_UNITS } = await import('../src/productCreation.js');
+  const withUnit = (unit: string, name = 'PAPAD ROASTED') => [name, ...row.slice(1, 10), unit, ...row.slice(11)];
+  for (const unit of PRODUCT_UNITS) {
+    const result = validateProductImport(source([withUnit(unit.name.toLowerCase())]), categories, taxes);
+    assert.equal(result.canUpload, true, unit.name); assert.equal(result.documents[0]!.fields.unitId, unit.id, unit.name);
+  }
+  const mixed = validateProductImport(source([withUnit('kg', 'RICE'), withUnit('Liters', 'OIL'), withUnit('pcs', 'BISCUIT'), withUnit('NUMBER', 'PAPAD')]), categories, taxes);
+  assert.equal(mixed.canUpload, true);
+  assert.deepEqual(mixed.documents.map(d => d.fields.unitId), [0, 1, 12, 2]);
+  const unknown = validateProductImport(source([withUnit('carton')]), categories, taxes);
+  assert.equal(unknown.canUpload, false);
+  assert.ok(unknown.rows[0]!.errors.some(issue => issue.column === 'Unit Type' && /Kilogram, Liter, Number/.test(issue.message)));
+  assert.equal(validateProductImport(source([withUnit('')]), categories, taxes).canUpload, false);
 });

@@ -14,7 +14,8 @@
 //   whose read-write check can update usage records on POST, is not involved.
 // - Plans are a fixture of the supplied plan data. The real Firestore structure of
 //   /SUBSCRIPTION/annual_subscription is not yet verified, so it is not read.
-// - Live request values (confirmed): `amount` is the plan amount as-is (no paise conversion),
+// - Live request values (confirmed): `amount` is sent to PhonePe in PAISE (plan rupees × 100, so ₹3,000 -> 300000);
+//   plans, attempt claims and every response to the client stay in rupees,
 //   `duration` is the plan's no_of_days, `serial` is the outlet's first device ID.
 import { randomInt, randomUUID } from 'node:crypto';
 import { Router } from 'express';
@@ -38,6 +39,8 @@ export function activePlans(env = process.env) {
         return active;
     return active.map(plan => plan.no_of_days === 180 ? { ...plan, amount: 1 } : plan);
 }
+// PhonePe takes amounts in paise; plans and the client use rupees. Converted only when calling the provider.
+export const toPaise = (rupees) => Math.round(rupees * 100);
 const OUTCOMES = ['success', 'failed', 'unknown', 'timeout'];
 const PENDING_CHECKS = 2;
 const ATTEMPT_LIFETIME_SECONDS = 30 * 60;
@@ -187,6 +190,13 @@ export function createPhonePeTestRouter(deps) {
         requireProductOutlet(token.profileDocId, outletId, profile, deps.assigned);
         return { outletId, profileDocId: token.profileDocId, profile: profile ?? {} };
     }
+    // Read-only: an outlet under a dealer (any non-empty OUTLET.dealerCode) renews through its dealer, so online
+    // renewal (plans and new payment links) is refused. Status checks of an existing attempt are not blocked.
+    async function requireSelfRenewal(outletId) {
+        const outlet = (await deps.db().collection('OUTLET').doc(outletId).get()).data();
+        if (text(outlet?.dealerCode))
+            throw new ProductCreationError(403, 'This outlet\'s subscription is renewed through your dealer. Please contact your dealer.');
+    }
     // Read-only: the outlet's first device ID (active devices first, then by device ID), sent as `serial`.
     async function firstDeviceId(outletId) {
         const snapshot = await deps.db().collection('DEVICE').where('outletId', '==', outletId).select('deviceId', 'active', 'outletId').get();
@@ -204,7 +214,8 @@ export function createPhonePeTestRouter(deps) {
     };
     router.get('/:outletId/plans', async (req, res) => {
         try {
-            await authorize(req);
+            const { outletId } = await authorize(req);
+            await requireSelfRenewal(outletId);
             res.json({ success: true, simulated: !live(), source: 'plan-fixture', data: activePlans() });
         }
         catch (error) {
@@ -215,6 +226,7 @@ export function createPhonePeTestRouter(deps) {
     router.post('/:outletId/payment-link', async (req, res) => {
         try {
             const { outletId, profileDocId, profile } = await authorize(req);
+            await requireSelfRenewal(outletId);
             const parsed = linkSchema.safeParse(req.body);
             if (!parsed.success)
                 throw new ProductCreationError(400, 'Select a valid plan.');
@@ -231,7 +243,7 @@ export function createPhonePeTestRouter(deps) {
                 const transactionId = newTransactionId();
                 const merchantOrderId = transactionId;
                 const provider = await callProvider(`${config.baseUrl}/offline/paymentLink`, {
-                    merchantId: config.merchantId, transactionId, merchantOrderId, amount: plan.amount, storeId: config.storeId,
+                    merchantId: config.merchantId, transactionId, merchantOrderId, amount: toPaise(plan.amount), storeId: config.storeId,
                     terminalId: config.terminalId, intentExpiryInSeconds: INTENT_EXPIRY_SECONDS, solutionType: 'PAY_LINK', customerPhoneNumber: phone,
                 });
                 const body = (provider.body && typeof provider.body === 'object' ? provider.body : {});
@@ -289,7 +301,7 @@ export function createPhonePeTestRouter(deps) {
                 let provider;
                 try {
                     provider = await callProvider(`${config.baseUrl}/offline/paymentLink/status`, {
-                        merchantId: config.merchantId, transactionId: claims.transactionId, amount: claims.amount, outletId: claims.outletId,
+                        merchantId: config.merchantId, transactionId: claims.transactionId, amount: toPaise(claims.amount), outletId: claims.outletId,
                         userId: claims.userId, serial: claims.serial, duration: String(claims.duration),
                     });
                 }

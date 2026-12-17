@@ -1,13 +1,13 @@
 import { PageHeading } from '../components/PageHeading.tsx';
 import { useScopedReportRead, useScopedReportExport } from '../utils/useScopedReportRead.ts';
 import { useDataLoading } from '../utils/useDataLoading.ts';
-import { gstDetailRows, type GstExportBill } from '../utils/gstExcel.ts';
+import { gstDayRowsWithBills, type GstExportBill } from '../utils/gstExcel.ts';
 import { downloadReportExcel, gstSummary, billRange } from '../utils/reportExcel.ts';
 import { reportDateError } from './reportDates.ts';
 import { ReportDateInput } from './ReportDateInput.tsx';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BadgeIndianRupee, Download, FileText,
+  BadgeIndianRupee, ChevronDown, ChevronRight, Download, FileText,
   Percent, Printer, ReceiptText, RefreshCw,
 } from 'lucide-react';
 import type { OutletSummary } from './OutletSelectionPage.tsx';
@@ -24,10 +24,15 @@ interface GstTotals {
   gross: number;
 }
 
+interface GstDayBill extends GstExportBill, Omit<GstTotals, 'gross'> {
+  documentId: string;
+  finalTotal?: number;
+}
+
 interface GstReportResponse {
   summary: GstTotals & { totalBills: number; gstBills: number };
   rates: { rate: number; taxable: number; gst: number }[];
-  bills: GstExportBill[];
+  bills: GstDayBill[];
 }
 
 interface GstDaywiseReportPageProps {
@@ -46,6 +51,11 @@ function money(value = 0): string {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(value);
 }
 
+function billTime(value: number): string {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+}
+
 export const GstDaywiseReportPage = ({ outlet, token, onSessionExpired, reportName = 'GST Report Day Wise' }: GstDaywiseReportPageProps) => {
   const [dayId, setDayId] = useState(todayId);
   const [reloadKey, setReloadKey] = useState(0);
@@ -60,6 +70,16 @@ export const GstDaywiseReportPage = ({ outlet, token, onSessionExpired, reportNa
   const report = data ?? null;
   useDataLoading(loading, 'GST Daywise Report');
   const { runExport, exporting, exportError } = useScopedReportExport(JSON.stringify([scopeKey, dayId]));
+  const [expanded, setExpanded] = useState(false);
+  const billsRef = useRef<HTMLDivElement>(null);
+  // A new day or reload collapses the bill breakdown.
+  // eslint-disable-next-line react/set-state-in-effect
+  useEffect(() => { setExpanded(false); }, [scopeKey]);
+  useEffect(() => {
+    if (expanded) billsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [expanded]);
+  const dayBills = useMemo(() => [...(report?.bills ?? [])].sort((a, b) => a.createdDate - b.createdDate), [report]);
+  const toggleBills = () => setExpanded(value => !value);
 
 
   const canOutput = !loading && !error && (!!report?.bills.length);
@@ -67,7 +87,7 @@ export const GstDaywiseReportPage = ({ outlet, token, onSessionExpired, reportNa
   const exportExcel = async () => {
     if (!canOutput || !report) return;
     await runExport(async signal => {
-      const rows = gstDetailRows(report.bills, 'day');
+      const rows = gstDayRowsWithBills(report.bills);
       await downloadReportExcel({
         signal,
         name: reportName, outlet, startDate: dayId, endDate: dayId,
@@ -108,8 +128,15 @@ export const GstDaywiseReportPage = ({ outlet, token, onSessionExpired, reportNa
         {!loading && !error && report && !hasData && <div className="bill-report-state"><Percent /><strong>No bills found for this date.</strong><p>Choose another date or refresh to load recorded bills.</p></div>}
         {!loading && !error && report && hasData && <div className="bill-table-scroll"><table className="mobile-report-table">
           <thead><tr><th>Day ID</th><th>All Bills</th><th>GST Bills</th><th className="amount">Taxable Value</th><th className="amount">CGST</th><th className="amount">SGST</th><th className="amount">IGST</th><th className="amount">Total GST</th><th className="amount">Amount incl. GST</th></tr></thead>
-          <tbody><tr><td data-label="Day ID" data-mobile-primary="true" className="gst-plain-cell"><strong>{dayId}</strong></td><td data-label="All Bills">{report.summary.totalBills}</td><td data-label="GST Bills">{report.summary.gstBills}</td><td data-label="Taxable Value" className="amount">{money(report.summary.taxable)}</td><td data-label="CGST" className="amount">{money(report.summary.cgst)}</td><td data-label="SGST" className="amount">{money(report.summary.sgst)}</td><td data-label="IGST" className="amount">{money(report.summary.igst)}</td><td data-label="Total GST" className="amount"><strong>{money(report.summary.gst)}</strong></td><td data-label="Amount incl. GST" className="amount"><strong>{money(report.summary.gross)}</strong></td></tr></tbody>
+          <tbody><tr className="gst-day-row" tabIndex={0} aria-expanded={expanded} title="Show bills for this day" onClick={toggleBills} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleBills(); } }}><td data-label="Day ID" data-mobile-primary="true" className="gst-plain-cell"><strong className="gst-day-toggle">{expanded ? <ChevronDown /> : <ChevronRight />}{dayId}</strong></td><td data-label="All Bills">{report.summary.totalBills}</td><td data-label="GST Bills">{report.summary.gstBills}</td><td data-label="Taxable Value" className="amount">{money(report.summary.taxable)}</td><td data-label="CGST" className="amount">{money(report.summary.cgst)}</td><td data-label="SGST" className="amount">{money(report.summary.sgst)}</td><td data-label="IGST" className="amount">{money(report.summary.igst)}</td><td data-label="Total GST" className="amount"><strong>{money(report.summary.gst)}</strong></td><td data-label="Amount incl. GST" className="amount"><strong>{money(report.summary.gross)}</strong></td></tr></tbody>
         </table></div>}
+        {!loading && !error && report && hasData && expanded && <div className="gst-day-bills" ref={billsRef}>
+          <div className="gst-day-bills-head"><strong>Bills on {dayId}</strong><span>{dayBills.length} bills</span></div>
+          <div className="gst-day-bills-scroll"><table className="mobile-report-table">
+            <thead><tr><th>Bill No.</th><th>Time</th><th>Items</th><th className="amount">Taxable Value</th><th className="amount">CGST</th><th className="amount">SGST</th><th className="amount">IGST</th><th className="amount">Total GST</th><th className="amount">Amount incl. GST</th></tr></thead>
+            <tbody>{dayBills.map(bill => <tr key={bill.documentId || bill.billNo}><td data-label="Bill No." data-mobile-primary="true"><strong>{bill.billNo}</strong></td><td data-label="Time">{billTime(bill.createdDate)}</td><td data-label="Items">{bill.items.reduce((sum, item) => sum + item.quantity, 0)}</td><td data-label="Taxable Value" className="amount">{money(bill.taxable)}</td><td data-label="CGST" className="amount">{money(bill.cgst)}</td><td data-label="SGST" className="amount">{money(bill.sgst)}</td><td data-label="IGST" className="amount">{money(bill.igst)}</td><td data-label="Total GST" className="amount">{money(bill.gst)}</td><td data-label="Amount incl. GST" className="amount"><strong>{money(bill.gross)}</strong></td></tr>)}</tbody>
+          </table></div>
+        </div>}
       </div>
     </section>
   );

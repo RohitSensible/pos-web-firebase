@@ -9,7 +9,7 @@ import { productExportRouter } from './productExportRoutes.js';
 import { createWebUsageGuard } from "./webUsageMiddleware.js";
 import { initializeOutletDailyUsage, operateOutletDailyUsage, DailyUsageError } from "./dailyUsage.js";
 import { createDealerCache, dealerForCode } from "./dealers.js";
-import { grantOutletAccess, isOutletAccessAdmin, lookupOutletAccess, removeOutletAccess } from "./outletAccessAdmin.js";
+import { grantOutletAccess, isOutletAccessAdmin, lookupMobileAccess, lookupOutletAccess, removeOutletAccess } from "./outletAccessAdmin.js";
 import { readOutletMulticounter } from "./multicounter.js";
 import { verifyProductImagePin, requireProductImageAuthorization } from "./productImageAuthorization.js";
 import { verifyTransferPreviewPin } from "./transferPreviewPin.js";
@@ -19,6 +19,7 @@ import { authorizedCustomers, customerDetails, listOutletCustomers, createOutlet
 import { deleteOutletMaster } from './outletMasterDeletion.js';
 import { listOutletEmployees, createOutletEmployee, updateOutletEmployee } from "./employees.js";
 import { sameLoginEmail } from "./loginEmailMatch.js";
+import { AuthenticatorLoginError, authenticateWithAuthenticator, authenticatorLoginEnabled, isAuthenticatorEmail } from "./authenticatorLogin.js";
 import { readUserAccount, updateUserAccount, UserAccountError } from "./userAccount.js";
 import { updateOutletProduct } from "./productUpdate.js";
 import { updateProductPrices } from "./productPriceUpdate.js";
@@ -45,6 +46,7 @@ import { FirebaseConfigurationError, getFirebaseApp, getFirebaseStorageBucket, g
 import { ImageStorageError, readMasterImage, removeMasterImage, uploadMasterImage } from "./imageStorage.js";
 import { summarizeDay } from "./daywiseSummary.js";
 import { readShiftCreatorNames } from "./shiftCreators.js";
+import { fillMissingStartBills } from "./shiftStartBills.js";
 import { productRate, stockDirection, stockMovementRecord, unpricedProductIds } from "./stockMovementReport.js";
 import { isStockTransfer, stockTransferRecord } from "./stockTransferReport.js";
 import { checkAuthorizedProductImport, nextProductCode, PRODUCT_IMPORT_WRITES_ENABLED } from "./productImportValidation.js";
@@ -196,6 +198,16 @@ app.post("/api/auth/login", async (req, res) => {
         return;
     }
     const { email, quickPin, terminal = "POS Workspace" } = parsed.data;
+    // The hardcoded support account signs in only with Microsoft Authenticator while that mode is
+    // enabled. Refused before any PIN comparison, so a valid Quick PIN never issues a token here.
+    if (authenticatorLoginEnabled() && isAuthenticatorEmail(email)) {
+        res.status(403).json({
+            success: false,
+            code: "AUTHENTICATOR_REQUIRED",
+            message: "This account signs in with a Microsoft Authenticator code instead of a Quick PIN."
+        });
+        return;
+    }
     try {
         getFirebaseApp();
     }
@@ -212,8 +224,16 @@ app.post("/api/auth/login", async (req, res) => {
         const db = getFirestoreDb();
         // Firestore equality is case-sensitive; compare existing email values in memory so
         // login works regardless of stored casing without adding or migrating a database field.
-        const snapshot = await db.collection("USER_PROFILE").get();
-        const matches = snapshot.docs.filter(candidate => {
+        // Speed: fetch only profiles whose quickPin equals the entered PIN (stored as text or as a
+        // number) instead of every profile; the same email + PIN check below still decides. Read-only,
+        // uses Firestore's automatic single-field index. If the query fails, fall back to the full read.
+        const pinMatches = await db.collection("USER_PROFILE").where("quickPin", "in", [quickPin, Number(quickPin)]).get()
+            .then(result => result.docs, () => {
+            console.warn("Quick PIN profile query failed; using the full profile read.");
+            return null;
+        });
+        const candidates = pinMatches ?? (await db.collection("USER_PROFILE").get()).docs;
+        const matches = candidates.filter(candidate => {
             const profile = candidate.data();
             return sameLoginEmail(profile.email, email)
                 && String(profile.quickPin ?? "") === quickPin;
@@ -275,9 +295,50 @@ app.post("/api/auth/login", async (req, res) => {
         });
     }
 });
+// Tells the login page whether the support account uses Microsoft Authenticator. Exposes only
+// the on/off state of the feature; the TOTP secret is never sent.
+app.get("/api/auth/login-methods", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ success: true, data: { authenticator: authenticatorLoginEnabled() } });
+});
+// Microsoft Authenticator sign-in for the hardcoded support account only (see authenticatorLogin.ts).
+// Issues the same token payload, secret and 12-hour expiry as the Quick PIN login. Read-only.
+app.post("/api/auth/login/authenticator", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+        const { document, email, terminal } = await authenticateWithAuthenticator(getFirestoreDb, req.body, assignedOutletIds, { ensureFirebase: getFirebaseApp });
+        const profile = document.data();
+        const userId = typeof profile.id === "string" && profile.id ? profile.id : document.id;
+        const name = typeof profile.name === "string" && profile.name ? profile.name : email;
+        const role = profileRole(profile.roll);
+        const token = jwt.sign({ userId, profileDocId: document.id, email, name, role, terminal }, JWT_SECRET, { expiresIn: "12h" });
+        res.json({
+            success: true,
+            message: `Authentication successful for ${name}`,
+            data: {
+                token,
+                user: { id: userId, email, name, role, terminal }
+            }
+        });
+    }
+    catch (error) {
+        if (error instanceof AuthenticatorLoginError) {
+            res.status(error.status).json({ success: false, ...(error.code ? { code: error.code } : {}), message: error.message });
+            return;
+        }
+        if (error instanceof FirebaseConfigurationError) {
+            logFirebaseConfigurationError(error, "login");
+            res.status(503).json({ success: false, message: error.message });
+            return;
+        }
+        // Never log the request body: it contains the submitted code.
+        console.error("Authenticator login failed:", error instanceof Error ? error.name : "unknown error");
+        res.status(503).json({ success: false, message: "Login service is temporarily unavailable" });
+    }
+});
 // Internal-team outlet access (admin accounts of the internal email only; re-checked on the
 // server for every request). lookup only reads; grant/remove update existing account outlet assignments.
-for (const [action, run] of [['lookup', lookupOutletAccess], ['grant', grantOutletAccess], ['remove', removeOutletAccess]]) {
+for (const [action, run] of [['lookup', lookupOutletAccess], ['lookup-mobile', lookupMobileAccess], ['grant', grantOutletAccess], ['remove', removeOutletAccess]]) {
     app.post(`/api/auth/outlet-access/${action}`, async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         const token = readAccessToken(req);
@@ -2551,7 +2612,9 @@ app.get("/api/outlets/:outletId/reports/shifts", async (req, res) => {
             .sort((left, right) => right.dayId.localeCompare(left.dayId) || right.shiftNo - left.shiftNo);
         // Only enrich the authorized, selected shifts; the helper projects names and tolerates failed reads.
         const creatorNames = await readShiftCreatorNames(db, selectedShifts);
-        const shifts = selectedShifts.map(shift => ({
+        // Shifts saved without a start bill number get it from their own bills (read-only, verified).
+        const withStartBills = await fillMissingStartBills(db, outletId, selectedShifts);
+        const shifts = withStartBills.map(shift => ({
             ...shift,
             userId: shift.userId || "Not Available",
             creatorName: creatorNames.get(shift.userId) ?? "Not Available"

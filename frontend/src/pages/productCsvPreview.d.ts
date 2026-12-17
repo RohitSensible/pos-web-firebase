@@ -7,6 +7,9 @@ export declare function namedPremisesHeaders(headers: readonly string[]): string
 export declare const premisesPriceKey: (name: string) => string;
 export declare const MAX_FILE_BYTES: number;
 export declare const MAX_PRODUCT_ROWS = 10000;
+export declare const PRODUCT_UNIT_NAMES: readonly ['Kilogram', 'Liter', 'Number', 'Millilitre', 'Box', 'Tin', 'Jar', 'Bottle', 'Gram', 'Meter', 'Dozen', 'Bag', 'Piece'];
+export declare const UNIT_TYPE_ERROR: string;
+export declare function productUnitId(value: string | undefined): number | null;
 export interface RowIssue {
     column: string;
     message: string;

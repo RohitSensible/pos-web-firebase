@@ -72,6 +72,7 @@ function quantity(value = 0): string {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }).format(value);
 }
 
+
 export const CategoryWiseReportPage = ({ outlet, token, onSessionExpired, reportName = 'Category Wise' }: CategoryWiseReportPageProps) => {
   const initialFilters = useMemo<CategoryFilters>(() => ({
     startDate: todayId(), endDate: todayId(), shiftId: '', search: '',
@@ -116,6 +117,19 @@ export const CategoryWiseReportPage = ({ outlet, token, onSessionExpired, report
     }
     setValidationError('');
     setAppliedFilters({ ...filters, search: filters.search.trim() });
+  };
+
+  // Newly chosen dates show at once (there is no Apply button). Other applied filters are kept.
+  const changeDate = (key: 'startDate' | 'endDate', value: string) => {
+    setFilters(current => ({ ...current, [key]: value }));
+    const next = { ...filters, [key]: value };
+    const dateError = reportDateError(next.startDate, next.endDate);
+    if (dateError) {
+      setValidationError(dateError);
+      return;
+    }
+    setValidationError('');
+    setAppliedFilters(current => ({ ...current, startDate: next.startDate, endDate: next.endDate }));
   };
 
   const resetFilters = () => {
@@ -165,14 +179,14 @@ export const CategoryWiseReportPage = ({ outlet, token, onSessionExpired, report
       </div>
 
       <div className="bill-report-filters category-product-search-filters">
-        <label><span>From date</span><ReportDateInput aria-label="From date" value={filters.startDate} onChange={value => setFilters(current => ({ ...current, startDate: value }))} /></label>
-        <label><span>To date</span><ReportDateInput aria-label="To date" value={filters.endDate} onChange={value => setFilters(current => ({ ...current, endDate: value }))} /></label>
+        <label><span>From date</span><ReportDateInput aria-label="From date" value={filters.startDate} onChange={value => changeDate('startDate', value)} /></label>
+        <label><span>To date</span><ReportDateInput aria-label="To date" value={filters.endDate} onChange={value => changeDate('endDate', value)} /></label>
         <label className="bill-search-filter"><span>Category search</span><div><Search /><input value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }} placeholder="Category name" /></div></label>
         <div className="bill-filter-buttons"><button type="button" className="apply" onClick={applyFilters}><Filter /> Apply</button><button type="button" onClick={resetFilters}><X /> Reset</button><button type="button" disabled={loading} onClick={() => setReloadKey(value => value + 1)}><RefreshCw /> Refresh</button></div>
       </div>
 
       {exportError && <div className="category-report-notice" role="alert">Export failed: {exportError} Use Export Excel to try again.</div>}
-      {validationError && <div className="category-report-notice" role="alert">{validationError} Correct the dates or use Reset.</div>}
+      {validationError && <div className="category-report-notice" role="alert">{validationError} Correct the dates.</div>}
 
       <div className="bill-summary-grid">
         <article><span><Layers /></span><div><small>Categories</small><strong>{report?.summary.totalCategories ?? 0}</strong></div></article>

@@ -175,9 +175,12 @@ test('invalid product values or categories stop before category writes', async (
         assert.equal((await f.upload(csv([bad]))).success, false);
         assert.equal(f.events.length, 0);
     }
+});
+test('exact repeated rows import one product and skip the later copies', async () => {
     const f = fixture();
-    assert.equal((await f.upload(csv([row, row]))).success, false);
-    assert.equal(f.events.length, 0);
+    const result = await f.upload(csv([row, row, row]));
+    assert.equal(result.success, true);
+    assert.equal(result.created, 1);
 });
 test('category creation failure or ambiguous commit prevents all products; retry reuses committed categories', async () => {
     const failed = fixture();

@@ -27,7 +27,7 @@ import {
   CalendarCheck, CalendarDays, ChevronDown, CircleHelp, ClipboardCheck, Clock,
   ClipboardList, CreditCard, Gauge, Home, Image as ImageIcon,
   LayoutDashboard, LayoutGrid, LogOut, MapPin, Menu, Monitor, Package, PackageCheck, Radio, ReceiptText,
-  PackageSearch, QrCode, RefreshCw, Share2, SlidersHorizontal, Store, TrendingUp, Upload,
+  KeyRound, PackageSearch, QrCode, RefreshCw, Share2, SlidersHorizontal, Store, TrendingUp, Upload,
   ShieldUser, UserRound, Users, UsersRound, WalletCards, X,
 } from 'lucide-react';
 import { downloadDashboardExcel, type ShiftDashboardData } from './utils/dashboardExcel.ts';
@@ -68,12 +68,24 @@ const StockTransferPage = lazy(() => import('./pages/StockTransferPage.tsx').the
 // TEMPORARY PhonePe payment-flow test (mobile view only). Simulation or live UAT, chosen by the backend PHONEPE_TEST_MODE.
 // Shows the Renew Subscription button (mobile sidebar) and its payment window. Set to false to hide them again.
 const PHONEPE_RENEWAL_VISIBLE = true;
+const OutletAccessAdminDialog = lazy(() => import('./pages/OutletAccessAdminDialog.tsx').then(module => ({ default: module.OutletAccessAdminDialog })));
+// Support-team sidebar shortcut; the server re-checks the account (active admin, support email) on every request.
+const OUTLET_ACCESS_SIDEBAR_EMAIL = 'datta@sensible.biz';
+const OUTLET_ACCESS_SCREEN = 'Outlet Access:Take Outlet Access';
 const PhonePeTestDialog = lazy(() => import('./pages/PhonePeTestDialog.tsx').then(module => ({ default: module.PhonePeTestDialog })));
 
 const disabledNavigationItems = new Set(['Operations:Broadcast', 'Operations:Multicounter']);
-const hiddenNavigationItems = new Set(
-  STOCK_TRANSFER_REPORT_IN_PROGRESS ? ['Reports:Stock Transfer Report'] : [],
-);
+const MASTERS_ORDER = ['Category', 'Products', 'Customer', 'Employees/Salesman', 'Premises', 'Service Point', 'Suppliers',
+  'Goods Received', 'Product Transfer', 'Logo', 'User Account'];
+// TEMPORARY: Stock Transfer and Stock Transfer Report are hidden from the web on every screen size.
+// Remove an entry from this set to bring it back; the pages and their code are unchanged.
+const TEMPORARILY_HIDDEN_SCREENS = new Set(['Inventory:Stock Transfer', 'Reports:Stock Transfer Report']);
+const hiddenNavigationItems = new Set([
+  ...TEMPORARILY_HIDDEN_SCREENS,
+  ...(STOCK_TRANSFER_REPORT_IN_PROGRESS ? ['Reports:Stock Transfer Report'] : []),
+]);
+// Hidden from the phone navigation drawer only; desktop and tablet still list them.
+const phoneHiddenNavigationItems = new Set(['Reports:GST Report Day Wise', 'Inventory:Stock Transfer']);
 
 function Sparkline({ tone = 'cyan', compact = false }: { tone?: 'cyan' | 'green' | 'muted'; compact?: boolean }) {
   return (
@@ -295,28 +307,32 @@ const navigationGroups = [
     ] },
     { label: 'Reports', icon: <ReceiptText />, items: [
       { label: 'Day Wise Report', icon: <CalendarDays /> },
-      { label: 'Shift Summary Report', icon: <CalendarCheck /> },
+      { label: 'Bill Wise Sale Report', icon: <ReceiptText /> },
       { label: 'Category Wise', icon: <SlidersHorizontal /> },
       { label: 'Product Wise', icon: <PackageSearch /> },
+      { label: 'Shift Summary Report', icon: <CalendarCheck /> },
+      { label: 'GST Report', icon: <Calculator /> },
+      { label: 'GST Report Day Wise', icon: <CalendarCheck /> },
       { label: 'Stock Report', icon: <ClipboardCheck /> },
       { label: 'Stock In-Out Report', icon: <ClipboardList /> },
       { label: 'Stock Transfer Report', icon: <ArrowRightLeft /> },
-      { label: 'GST Report', icon: <Calculator /> },
-      { label: 'GST Report Day Wise', icon: <CalendarCheck /> },
-      { label: 'Bill Wise Sale Report', icon: <ReceiptText /> },
     ] },
   ].map(group => {
     if (group.label !== 'Masters') return group;
-    const items = [...group.items].sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
-    const productsIndex = items.findIndex(item => item.label === 'Products');
-    const [products] = items.splice(productsIndex, 1);
-    items.splice(items.findIndex(item => item.label === 'Category') + 1, 0, products!);
+    // Fixed Masters order; any item not listed here keeps its place after these.
+    const position = (label: string) => { const index = MASTERS_ORDER.indexOf(label); return index < 0 ? MASTERS_ORDER.length : index; };
+    const items = [...group.items].sort((a, b) => position(a.label) - position(b.label));
     return { ...group, items };
   });
 
-const screens = navigationGroups.flatMap(group => group.items.map(item => ({ id: `${group.label}:${item.label}`, label: item.label })))
+const screens = [...navigationGroups.flatMap(group => group.items.map(item => ({ id: `${group.label}:${item.label}`, label: item.label }))),
+  // Support-only page (its sidebar section is shown only to the support account; others see the Dashboard here).
+  { id: OUTLET_ACCESS_SCREEN, label: 'Take Outlet Access' }]
   .filter(screen => !disabledNavigationItems.has(screen.id));
-const validScreen = (value: unknown): value is string => typeof value === 'string' && screens.some(screen => screen.id === value);
+// A temporarily hidden screen saved in browser history opens the Dashboard instead.
+const validScreen = (value: unknown): value is string => typeof value === 'string' && screens.some(screen => screen.id === value)
+  && !TEMPORARILY_HIDDEN_SCREENS.has(value);
+const initialScreenDetails = { 'pos-upload-option': '' };
 
 const MemoProductsPage = memo(ProductsPage);
 const MemoCategoryPage = memo(CategoryPage);
@@ -329,7 +345,7 @@ export default function App() {
 }
 
 function Application() {
-  const [screenId, navigate, back] = useBrowserHistoryState('pos-screen', 'Home:Dashboard', validScreen, false);
+  const [screenId, navigate, back] = useBrowserHistoryState('pos-screen', 'Home:Dashboard', validScreen, false, initialScreenDetails);
   const handleWorkspaceBack = useCallback(() => {
     if (runWorkspaceBack()) return;
     if (window.history.length > 1) back(); else navigate('Home:Dashboard');
@@ -429,6 +445,12 @@ function Application() {
     try { localStorage.setItem('pos_theme', darkMode ? 'dark' : 'light'); }
     catch { /* The theme still works when browser storage is unavailable. */ }
   }, [darkMode]);
+
+  // Phone browser bar color (used by mobile browsers only): matches the dark header in dark mode
+  // instead of showing a white band above it. The login page is always light.
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode && session ? '#192331' : '#ffffff');
+  }, [darkMode, session]);
 
   useEffect(() => {
     const updateClock = () => setClock(new Date().toLocaleTimeString('en-GB', { hour12: false }));
@@ -596,6 +618,10 @@ function Application() {
   // Contact for an expired subscription: the dealer's mobile (already in the outlet list data)
   // when available, otherwise Sensible Software Support. Presentation only; no extra lookup.
   const dealerMobile = selectedOutlet?.dealer?.mobile?.trim();
+  // Outlet under a dealer (dealer code on the outlet, read from the outlet list): no online renewal; the backend refuses it too.
+  const dealerManaged = Boolean(selectedOutlet.dealer?.code?.trim() || selectedOutlet.dealerCode?.trim());
+  // Online renewal: only on the Subscription Expired screen, only for an outlet without a dealer (phone view, as before).
+  const canRenewOnline = PHONEPE_RENEWAL_VISIBLE && phoneDrawer && usage.expired && !externalInvalidated && !dealerManaged;
   const expiryNotice: SubscriptionExpiryNotice | undefined = usage.expired && !externalInvalidated ? (dealerMobile
     ? { message: 'This outlet\'s subscription has expired. Please contact your dealer to renew your subscription.', contactLabel: 'Dealer Contact', contact: dealerMobile }
     : { message: 'This outlet\'s subscription has expired. Please contact Sensible Software Support to renew your subscription.', contactLabel: 'Software Support', contact: SENSIBLE_SUPPORT_PHONE })
@@ -639,7 +665,14 @@ function Application() {
       message={externalInvalidated === 'account' ? 'Your session changed in another tab. Sign in again to continue.' : externalInvalidated === 'outlet' ? 'Your outlet changed in another tab. Choose an outlet to continue.' : usage.message}
       blocked={usage.blocked} checking={!externalInvalidated && !usage.message && !usage.blocked} expiry={expiryNotice}
       onResume={externalInvalidated ? leaveInvalidatedSession : usage.retry}
-      onChangeOutlet={externalInvalidated ? leaveInvalidatedSession : handleChangeOutlet} onSignOut={handleLogout} />}
+      onChangeOutlet={externalInvalidated ? leaveInvalidatedSession : handleChangeOutlet} onSignOut={handleLogout}
+      onRenew={canRenewOnline ? () => setPhonePeTestOpen(true) : undefined} />}
+    {/* Renewal window opened from the Subscription Expired screen. Rendered outside the (hidden) dashboard shell.
+        Closing it re-checks outlet access, so a successful renewal reopens the outlet. */}
+    {canRenewOnline && phonePeTestOpen && <Suspense fallback={null}>
+      <PhonePeTestDialog key={`${session.id}:${selectedOutlet.id}`} outletId={selectedOutlet.id} token={session.token}
+        onClose={() => { setPhonePeTestOpen(false); usage.retry(); }} />
+    </Suspense>}
     <div className="retail-dashboard-shell" inert={accessPaused} aria-hidden={accessPaused || undefined} style={accessPaused ? { visibility: 'hidden', display: 'none' } : undefined}>
       <PrintPageSettings outletName={selectedOutlet.name} />
       {sidebarOpen && <button type="button" className="sidebar-scrim" aria-label="Close navigation" tabIndex={phoneDrawer ? -1 : undefined} onClick={() => setSidebarOpen(false)} />}
@@ -680,7 +713,8 @@ function Application() {
               {openGroup === group.label && (
                 <div className="nav-group-items" id={phoneDrawer ? `phone-nav-${group.label.toLowerCase()}` : undefined}>
                   {group.items.filter(item => !disabledNavigationItems.has(`${group.label}:${item.label}`)
-                    && !hiddenNavigationItems.has(`${group.label}:${item.label}`)).map((item) => (
+                    && !hiddenNavigationItems.has(`${group.label}:${item.label}`)
+                    && !(phoneDrawer && phoneHiddenNavigationItems.has(`${group.label}:${item.label}`))).map((item) => (
                     <button
                       key={item.label}
                       type="button"
@@ -697,6 +731,15 @@ function Application() {
               )}
             </section>
           ))}
+          {/* Support account only, below Reports. Opens the Outlet Access tool; the server re-checks the account on every request. */}
+          {session.email.trim().toLowerCase() === OUTLET_ACCESS_SIDEBAR_EMAIL && <section className="nav-group outlet-access-group">
+            {/* Opens the page directly (no dropdown). */}
+            <button type="button" className={`nav-group-title outlet-access-nav-link${activeNavigation.id === OUTLET_ACCESS_SCREEN ? ' active' : ''}`}
+              aria-current={activeNavigation.id === OUTLET_ACCESS_SCREEN ? 'page' : undefined}
+              onClick={() => { setActiveNavigation({ id: OUTLET_ACCESS_SCREEN, label: 'Take Outlet Access' }); setSidebarOpen(false); }}>
+              <span><KeyRound />Outlet Access</span>
+            </button>
+          </section>}
         </nav>
         <div className="sidebar-footer">
           <div className="plan-card">
@@ -704,15 +747,11 @@ function Application() {
             <div><strong>Subscription</strong>{usage.authorized && !usage.expired && <span>Active</span>}</div>
             <p><CalendarDays aria-hidden="true" />{renewalDateLabel(selectedOutlet.renewalDate)}</p>
             <button type="button">Upgrade Plan</button>
-            {/* Renew Subscription button: mobile sidebar only (opens the PhonePe simulation test window). */}
-            {PHONEPE_RENEWAL_VISIBLE && phoneDrawer && <button type="button" style={{ marginTop: 6 }} onClick={() => { setSidebarOpen(false); setPhonePeTestOpen(true); }}>Renew Subscription</button>}
+            {/* Renew Subscription is offered on the Subscription Expired screen only (outlets without a dealer), not in the sidebar. */}
           </div>
           <button type="button" className="sidebar-logout" onClick={requestLogout}><LogOut aria-hidden="true" /> Logout</button>
         </div>
       </aside>
-      {PHONEPE_RENEWAL_VISIBLE && phoneDrawer && phonePeTestOpen && <Suspense fallback={null}>
-        <PhonePeTestDialog key={`${session.id}:${selectedOutlet.id}`} outletId={selectedOutlet.id} token={session.token} onClose={() => setPhonePeTestOpen(false)} />
-      </Suspense>}
 
       <div className="dashboard-stage" inert={phoneDrawer && sidebarOpen}>
         <header className="retail-header">
@@ -748,6 +787,8 @@ function Application() {
             <StockAdjustmentPage key={`${session.id}:${selectedOutlet.id}`} outlet={selectedOutlet} token={session.token} onSessionExpired={handleLogout} />
           ) : activeNavigation.id === 'Operations:Multicounter' ? (
             <MulticounterPage key={`${session.id}:${selectedOutlet.id}`} outlet={selectedOutlet} token={session.token} onSessionExpired={handleLogout} />
+          ) : activeNavigation.id === OUTLET_ACCESS_SCREEN && session.email.trim().toLowerCase() === OUTLET_ACCESS_SIDEBAR_EMAIL ? (
+            <OutletAccessAdminDialog key={`${session.id}:${selectedOutlet.id}`} asPage token={session.token} initialMode="mobile" onChanged={() => undefined} onSessionExpired={handleLogout} />
           ) : activeNavigation.id === 'Operations:Device' ? (
             <DevicesPage key={`${session.id}:${selectedOutlet.id}`} outlet={selectedOutlet} token={session.token} onSessionExpired={handleLogout} />
           ) : activeNavigation.id === 'Operations:Broadcast' ? (
@@ -833,7 +874,7 @@ function Application() {
               </section>
 
               <section className="payment-section">
-                <div className="section-heading"><div><h2>Other Sales</h2><p>Sales by payment method{effectiveShiftId !== 'all' ? ` (Shift ${displayData?.shiftNo})` : ''}</p></div><SlidersHorizontal /></div>
+                <div className="section-heading"><div><h2>Other Sales</h2><p>Sales by payment method{effectiveShiftId !== 'all' ? ` (Shift ${displayData?.shiftNo})` : ''}</p></div></div>
                 <div className="payment-grid">
                   <PaymentTile label="Cash" value={formatMoney(payments.cash ?? displayData?.cashSale)} featured brand={<Banknote />} />
                   <PaymentTile label="Google Pay" value={formatMoney(payments.googlepay)} brand={<span className="google-pay-mark">G</span>} />

@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { UploadExcelPage } from '../src/pages/UploadExcelPage.tsx';
-import { PRODUCT_COLUMNS, parseProductCsv } from '../src/pages/productCsvPreview.ts';
+import { PRODUCT_COLUMNS, parseProductCsv, productUnitId } from '../src/pages/productCsvPreview.ts';
 import '../src/index.css';
 import '../src/App.css';
 let requests = 0;
@@ -31,7 +31,8 @@ void (async () => {
   assert(rows.length === 20, '20 illustrative product rows');
   assert(getComputedStyle(rows[0]!.querySelector('td')!).color === getComputedStyle(dialog()).color, 'sample cells have readable dark text');
   const values = rows.map(row => [...row.querySelectorAll('td')].map(cell => cell.textContent ?? ''));
-  assert(values.every(row => row.length === 14 && row[10] === 'number' && row[11] === '0'), 'sample rows match current unit and zero-stock rules');
+  assert(values.every(row => row.length === 14 && productUnitId(row[10]) !== null && row[11] === '0'), 'sample rows use supported POS units and zero stock');
+  assert(new Set(values.map(row => row[10])).size > 3, 'samples show several unit types');
   assert(rows[0]?.querySelector('th')?.textContent === '2' && rows.at(-1)?.querySelector('th')?.textContent === '21', 'spreadsheet row numbers');
   const parsed = parseProductCsv([PRODUCT_COLUMNS.join(','), ...values.map(row => row.join(','))].join('\n'));
   assert(!parsed.headerErrors.length && parsed.rows.length === 20 && parsed.rows.every(row => !row.errors.length), 'illustration passes existing local parser without parser changes');
@@ -52,8 +53,13 @@ void (async () => {
   pane.scrollLeft = 0; pane.scrollTop = 0;
   results.push('Horizontal scrolling reaches Search Code; header remains fixed during vertical scrolling');
 
-  assert(document.querySelectorAll('.sheet-rules-list > li').length === 11, 'numbered instruction panel');
-  assert(document.querySelector('.sheet-rules-list')?.textContent?.includes('Premises cannot currently be verified or saved'), 'premises are not falsely advertised as supported');
+  assert(document.querySelectorAll('.sheet-rules-list > li').length === 12, 'numbered instruction panel');
+  const rulesText = document.querySelector('.sheet-rules-list')?.textContent ?? '';
+  assert(rulesText.includes('accept decimals such as 120.00') && !rulesText.includes('reject decimal points'), 'decimal prices are described as accepted in numeric columns');
+  assert(rulesText.includes('Unit Type can be any POS unit: Kilogram, Liter, Number') && rulesText.includes('kg, ltr, ml') && !rulesText.includes('Unit Type must be number'), 'unit rule lists the supported POS units');
+  assert(rulesText.includes('the later copies are skipped') && rulesText.includes('same name but a different price') && !rulesText.includes('identical product rows are rejected'), 'repeated-row rule describes skipping');
+  assert(rulesText.includes('rename them to your premises names') && rulesText.includes('can be previewed but not saved') && !rulesText.includes('Premises cannot currently be verified or saved'),
+    'named premises columns are described as saved; numbered placeholder columns as preview-only');
   const pills = [...document.querySelectorAll('.sheet-required-columns li')];
   assert(pills.length === 14 && pills.every((pill, index) => pill.textContent?.includes(PRODUCT_COLUMNS[index]!)), '14 required-column pills in order');
   assert(dialog().scrollWidth <= dialog().clientWidth + 2, 'overall modal has no horizontal overflow');

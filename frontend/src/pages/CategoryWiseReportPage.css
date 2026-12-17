@@ -377,3 +377,44 @@
     grid-row: 3;
   }
 }
+
+/* Phone only: the standard report heading (REPORTS, back arrow + title, description, then Export Excel
+   and Print / PDF) replaces the tinted mobile heading and the bottom summary bar. Dates and search
+   update the report directly, so Apply, Reset and Refresh are hidden. Desktop, tablet and print unchanged. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  :root .category-report-page:not(.product-report-page) > .bill-report-heading {
+    order: -1; display: flex; flex: 0 0 100%; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0;
+  }
+  :root .category-report-page:not(.product-report-page) > .bill-report-heading > div:first-child { display: block; min-width: 0; }
+  :root .category-report-page:not(.product-report-page) > .bill-report-heading > .bill-report-actions {
+    order: 0; display: flex; flex: none; flex-wrap: wrap; align-items: stretch; gap: 8px; width: 100%; min-height: 0;
+    padding: 0; border: 0; border-radius: 0; background: none;
+  }
+  :root .category-report-page:not(.product-report-page) > .bill-report-heading > .bill-report-actions > button {
+    flex: 1 1 112px; min-width: 0; min-height: 44px; padding: 9px 10px; font-size: 12px; font-weight: 600; line-height: 1.4;
+  }
+  :root .category-report-page:not(.product-report-page) > .bill-report-heading > .bill-report-actions > button svg { flex: 0 0 16px; width: 16px; height: 16px; }
+  :root .category-report-page:not(.product-report-page) .category-export-desktop-label { display: inline; }
+  :root .category-report-page:not(.product-report-page) .category-export-mobile-label { display: none; }
+  :root .category-report-page:not(.product-report-page) > :is(.category-mobile-report-heading, .category-mobile-report-summary) { display: none; }
+  :root .category-report-page:not(.product-report-page) > .bill-report-filters .bill-filter-buttons { display: none; }
+  /* Category search: keep the input inside its bordered box so all four borders show. */
+  :root .category-report-page:not(.product-report-page) > .bill-report-filters .bill-search-filter > div {
+    box-sizing: border-box; height: 44px; overflow: hidden; border-radius: 10px;
+  }
+  :root .category-report-page:not(.product-report-page) > .bill-report-filters .bill-search-filter > div > input {
+    height: 100%; min-height: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; font-size: 16px;
+  }
+  /* From / To side by side; search full width below. */
+  :root .bill-report-page.category-report-page:not(.product-report-page) > .bill-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .bill-report-page.category-report-page:not(.product-report-page) > .bill-report-filters > .bill-search-filter { grid-column: 1 / -1; }
+}
+
+/* All screen sizes: filters apply as soon as they change (see useAutoApplyFilters), so there are no
+   Apply / Reset / Refresh buttons. */
+@media screen {
+  /* Category Wise and Product Wise: filters apply on change. */
+  .bill-report-page.category-report-page > .bill-report-filters > .bill-filter-buttons { display: none; }
+  /* Product Wise: no sort dropdown (products stay in product-code order). */
+  .bill-report-page.category-report-page.product-report-page > .product-sales-sort { display: none; }
+}

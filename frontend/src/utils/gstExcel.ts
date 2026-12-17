@@ -73,6 +73,22 @@ export function gstDetailRows(bills: GstExportBill[], grouping: 'day' | 'bill'):
   return [[...gstColumnHeadings], ...rows, totals];
 }
 
+// Day-wise exports: the day's summary row first, then every bill of that day (one row
+// per bill, in time order) with the same tax columns. Amounts come from gstDetailRows.
+export function gstDayRowsWithBills(bills: GstExportBill[]): ReportCell[][] {
+  const [, ...billRows] = gstDetailRows([...bills].sort((a, b) => a.createdDate - b.createdDate), 'bill');
+  const headings: ReportCell[] = [...gstColumnHeadings];
+  headings[1] = 'BILL NO';
+  headings[2] = '';
+  return [
+    ...gstDetailRows(bills, 'day'),
+    [],
+    ['BILLS OF THE DAY', ''],
+    headings,
+    ...billRows.map(row => row[0] === 'Total' ? row : [row[0], row[1], '', ...row.slice(3)]),
+  ];
+}
+
 // The sales report responses do not contain calculated GST splits. Read them
 // from the existing GST endpoint and match by document ID so payment/device
 // filters on the selected sales report remain authoritative.

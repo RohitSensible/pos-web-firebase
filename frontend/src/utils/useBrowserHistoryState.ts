@@ -48,19 +48,21 @@ function initialize() {
   });
 }
 
+const noNestedState: Readonly<Record<string, unknown>> = {};
+
 // Only validated screen names enter history. Auth and outlet admission are
 // never restored from history, and their forced state changes bypass this hook.
-export function useBrowserHistoryState<T extends string>(key: string, initial: T, valid: (value: unknown) => value is T, restoreOnMount = true) {
+export function useBrowserHistoryState<T extends string>(key: string, initial: T, valid: (value: unknown) => value is T, restoreOnMount = true, resetNestedState = noNestedState) {
   const [value, setValue] = useState<T>(() => restoreOnMount && valid(window.history.state?.[key]) ? window.history.state[key] : initial);
   useEffect(() => {
     initialize();
     if (!restoreOnMount || !valid(window.history.state?.[key])) {
-      window.history.replaceState({ ...window.history.state, [key]: initial }, '');
+      window.history.replaceState({ ...window.history.state, ...resetNestedState, [key]: initial }, '');
     }
     const restore = (state: Record<string, unknown> | null) => setValue(valid(state?.[key]) ? state[key] : initial);
     subscribers.add(restore);
     return () => { subscribers.delete(restore); };
-  }, [key, initial, valid, restoreOnMount]);
+  }, [key, initial, valid, restoreOnMount, resetNestedState]);
 
   const navigate = useCallback((next: T) => {
     if (!valid(next)) return;
@@ -70,11 +72,11 @@ export function useBrowserHistoryState<T extends string>(key: string, initial: T
       traversal = null;
       if (window.history.state?.[key] !== next) {
         index++;
-        window.history.pushState({ ...window.history.state, [key]: next, [tag]: { session, index } }, '');
+        window.history.pushState({ ...window.history.state, ...resetNestedState, [key]: next, [tag]: { session, index } }, '');
       }
       setValue(next);
     });
-  }, [key, valid]);
+  }, [key, valid, resetNestedState]);
   const back = useCallback(() => {
     requestUnsavedNavigation(() => {
       const current = window.history.state?.[key];

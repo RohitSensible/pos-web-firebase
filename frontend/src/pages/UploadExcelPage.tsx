@@ -1,6 +1,9 @@
 import { PageHeading } from '../components/PageHeading.tsx';
 import { useEffect, useRef } from 'react';
 import { ArrowRight, BookOpen, Building2, FileSpreadsheet, Upload, X } from 'lucide-react';
+// TEMPORARILY DISABLED: AI Menu Upload is incomplete. Uncomment these imports, the option below and its render line to restore it.
+// import { ScanText } from 'lucide-react';
+// import { AiMenuUpload } from './AiMenuUpload.tsx';
 import './UploadExcelPage.css';
 import { CsvUploadPreview } from './CsvUploadPreview.tsx';
 import { useBrowserHistoryState } from '../utils/useBrowserHistoryState.ts';
@@ -31,6 +34,13 @@ const options = [
     message: 'Explore an illustrative product spreadsheet and check the current upload rules before preparing your CSV file.',
     icon: BookOpen,
   },
+  // TEMPORARILY DISABLED (work incomplete): AI Menu Upload option.
+  // {
+  //   title: 'AI Menu Upload',
+  //   description: 'Read products from a menu photo.',
+  //   message: 'Choose a menu photo. Free OCR reads it in this browser; review the products before importing them.',
+  //   icon: ScanText,
+  // },
 ];
 
 const validOption = (value: unknown): value is string => value === '' || options.some(option => option.title === value);
@@ -92,6 +102,7 @@ export function UploadExcelPage({ outletId, token, onSessionExpired }: { outletI
         {selectedOption?.title === 'Upload Excel' && <CsvUploadPreview key="standard" outletId={outletId} token={token} onSessionExpired={onSessionExpired} onSuccessAcknowledged={closePreview} footerAction={<button type="button" className="csv-upload-secondary" onClick={() => closePreview()}>Close</button>} />}
         {selectedOption?.title === 'Upload with Premises' && <CsvUploadPreview key="premises" mode="premises" outletId={outletId} token={token} onSessionExpired={onSessionExpired} onSuccessAcknowledged={closePreview} />}
         {selectedOption?.title === 'Excel Sheet Instructions' && <ExcelSheetInstructions />}
+        {/* TEMPORARILY DISABLED (work incomplete): {selectedOption?.title === 'AI Menu Upload' && <AiMenuUpload outletId={outletId} token={token} onSessionExpired={onSessionExpired} onClose={() => closePreview()} />} */}
         {selectedOption?.title !== 'Upload Excel' && selectedOption?.title !== 'Upload with Premises' && (
           <div className="upload-excel-dialog-actions">
             <button type="button" onClick={() => closePreview()}>Close</button>

@@ -63,7 +63,7 @@ test('five distinct premises and repeated premises retain every row with explici
 
 test('missing premises and ordinary product field failures identify their row and column', () => {
   const rows = [[...row, 'Ground Floor'], [...row, '  ']];
-  rows[0][2] = 'notnumeric'; rows[0][10] = 'kg'; rows[0][11] = '1'; rows[0][12] = '';
+  rows[0][2] = 'notnumeric'; rows[0][10] = 'carton'; rows[0][11] = '1'; rows[0][12] = '';
   const preview = parseProductCsv(csv(rows), 'premises');
   assert.equal(preview.rows[1].rowNumber, 3);
   assert.ok(preview.rows[1].errors.some(issue => issue.column === 'Premises'));

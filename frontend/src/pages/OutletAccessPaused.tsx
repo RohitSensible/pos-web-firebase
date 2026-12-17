@@ -1,14 +1,16 @@
 import { useId, useLayoutEffect, useRef } from 'react';
-import { Clock3, LoaderCircle, LogOut, Pause, Play, ShieldCheck, Store } from 'lucide-react';
+import { Clock3, Crown, LoaderCircle, LogOut, Pause, Play, ShieldCheck, Store } from 'lucide-react';
 import './OutletAccessPaused.css';
 
 // Expired outlet subscription: dedicated heading, message and a tappable contact number.
 export interface SubscriptionExpiryNotice { message: string; contactLabel: string; contact: string }
 
-export function OutletAccessPaused({ outlet, userName, message, blocked, checking, signedOut = false, expiry, onResume, onChangeOutlet, onSignOut }: {
+export function OutletAccessPaused({ outlet, userName, message, blocked, checking, signedOut = false, expiry, onResume, onChangeOutlet, onSignOut, onRenew }: {
   outlet: { name: string; branch: string }; userName: string; message: string;
   blocked: boolean; checking: boolean; signedOut?: boolean; expiry?: SubscriptionExpiryNotice;
   onResume: () => void; onChangeOutlet: () => void; onSignOut: () => void;
+  // Set only for an expired outlet without a dealer: shows Renew Subscription (online renewal).
+  onRenew?: (() => void) | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId(), description = useId();
@@ -58,12 +60,13 @@ export function OutletAccessPaused({ outlet, userName, message, blocked, checkin
         </div>
       </div>
       <div className="outlet-lockout-actions">
-        {/* An expired subscription cannot be resumed; only Change Outlet and Sign Out remain. */}
+        {/* An expired subscription cannot be resumed. Outlets without a dealer can renew online here. */}
+        {expiry && onRenew && <button type="button" autoFocus className="outlet-lockout-resume" onClick={onRenew}><Crown />Renew Subscription</button>}
         {!expiry && <button type="button" autoFocus={!blocked} className="outlet-lockout-resume" disabled={blocked} onClick={onResume}>
           {checking ? <LoaderCircle className="outlet-lockout-spinner" /> : <Play fill="currentColor" />}{checking ? 'Retry connection' : 'Continue / Resume'}
         </button>}
         <div>
-          <button type="button" autoFocus={blocked || !!expiry} className="outlet-lockout-change" onClick={onChangeOutlet}><Store />Change Outlet</button>
+          <button type="button" autoFocus={blocked || (!!expiry && !onRenew)} className="outlet-lockout-change" onClick={onChangeOutlet}><Store />Change Outlet</button>
           <button type="button" className="outlet-lockout-signout" onClick={onSignOut}><LogOut />Sign Out</button>
         </div>
       </div>

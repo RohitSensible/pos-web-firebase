@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { productFields } from './productDefaults.js';
-import { parseProductCsv, namedPremisesHeaders, premisesPriceKey, type ProductUploadMode } from '../../frontend/src/pages/productCsvPreview.js';
+import { defaultProductShortName } from '../../shared/productShortName.js';
+import { parseProductCsv, namedPremisesHeaders, premisesPriceKey, productUnitId, UNIT_TYPE_ERROR, type ProductUploadMode } from '../../frontend/src/pages/productCsvPreview.js';
 import { categoryNameKey, planImportCategories } from './productImportCategories.js';
 import { withStoredPremisesNames } from './productImportPremises.js';
 
@@ -26,6 +27,9 @@ export function validateProductImport(source: string, categories: ImportCategory
   const premisesNames = mode === 'premises' ? namedPremisesHeaders(preview.headers) : [];
   if (mode === 'premises' && !premisesNames.length) return { canUpload: false, categoryChecked: false, headerErrors: ['Use named premises price columns, such as AC Table and Non AC Table, to upload. Legacy Premises columns remain preview-only.'], rows, documents };
   const identities = new Map<string, number>();
+  // Exact repeats within the file: the first row is kept, later copies are skipped (not errors).
+  // Rows that differ in any product field (e.g. the same name with another price) are kept.
+  const duplicates: { rowNumber: number; duplicateOf: number }[] = [];
   preview.rows.forEach((row, index) => {
     const c = row.cells.map(cell => cell.trim());
     const errors = rows[index]!.errors;
@@ -36,7 +40,8 @@ export function validateProductImport(source: string, categories: ImportCategory
       errors.push({ column: 'Category No', message: 'Enter a finite category number or leave it blank to resolve by Category Name.' });
     }
     if (Number(c[2]) !== Number(c[3])) errors.push({ column: 'Price 1', message: 'Price 1 must equal Default Price for the supplied single-entry priceTable. A separate Price 1 mapping has not been supplied.' });
-    if (c[10]?.trim().toLowerCase() !== 'number') errors.push({ column: 'Unit Type', message: 'Only number (unitId 2) is supported by the supplied product template.' });
+    const unitId = productUnitId(c[10]);
+    if (unitId === null) errors.push({ column: 'Unit Type', message: UNIT_TYPE_ERROR });
     if (Number(c[11]) !== 0) errors.push({ column: 'Stock', message: 'Only zero opening stock is supported until the stock-initialization workflow is specified.' });
     if (!['yes', 'no'].includes(c[12]?.toLowerCase() ?? '')) errors.push({ column: 'Weightable', message: 'Weightable must be yes or no.' });
     const matches = categories.filter(category => categoryNameKey(category.name) === categoryNameKey(c[6] ?? ''));
@@ -53,8 +58,8 @@ export function validateProductImport(source: string, categories: ImportCategory
     if (errors.length) return;
     const fields = productFields({
       name: c[0]!, regionalName: c[1]!, price: Number(c[2]), mrpPrice: Number(c[4]),
-      costPrice: Number(c[5]), category: matches[0]!.id, discount: 0, shortName: '',
-      taxIndex: tax[0]!.index, hsnCode: '', unitId: 2,
+      costPrice: Number(c[5]), category: matches[0]!.id, discount: 0, shortName: defaultProductShortName(c[0]!),
+      taxIndex: tax[0]!.index, hsnCode: '', unitId: unitId!,
       weighable: c[12]!.toLowerCase() === 'yes', stockable: false,
     }, index + 1, c[9]!);
     if (premisesNames.length) fields.priceTable = JSON.stringify({ ...JSON.parse(fields.priceTable),
@@ -62,14 +67,14 @@ export function validateProductImport(source: string, categories: ImportCategory
     const identity = productIdentity(fields);
     const first = identities.get(identity);
     if (first !== undefined) {
-      errors.push({ column: 'Entire row', message: `Repeated product matches spreadsheet row ${first}; duplicate rows must be resolved before upload.` });
+      duplicates.push({ rowNumber: row.rowNumber, duplicateOf: first });
       return;
     }
     identities.set(identity, row.rowNumber);
     documents.push({ rowNumber: row.rowNumber, fields, sourceIdentity: JSON.stringify(premisesNames.length ? [premisesNames, c] : c) });
   });
   const canUpload = rows.every(row => !row.errors.length);
-  return { canUpload, categoryChecked: true, headerErrors: [] as string[], rows, documents: canUpload ? documents : [] };
+  return { canUpload, categoryChecked: true, headerErrors: [] as string[], rows, documents: canUpload ? documents : [], duplicates };
 }
 
 export interface ImportValidationDependencies {

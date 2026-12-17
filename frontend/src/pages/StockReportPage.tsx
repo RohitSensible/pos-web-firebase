@@ -3,6 +3,7 @@ import { useMobileSearch, createSearchMatcher, rankSearchResults } from '../util
 import { useDataLoading } from '../utils/useDataLoading.ts';
 import { downloadReportExcel } from '../utils/reportExcel.ts';
 import { useReportSearch } from './useReportSearch.ts';
+import { useAutoApplyFilters } from './useAutoApplyFilters.ts';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMasterSync } from '../utils/useMasterSync.ts';
 import {
@@ -147,6 +148,24 @@ export const StockReportPage = ({ outlet, token, onSessionExpired, reportName = 
     return sorted;
   }, [report, appliedFilters, mobileSearch]);
 
+  // Phone view only: Low stock / Out of stock counts for the chips, using the applied category and search but not the
+  // status filter, so both counts stay visible while one of them is selected.
+  const statusCounts = useMemo(() => {
+    const search = appliedFilters.search.trim().toLowerCase();
+    const matches = createSearchMatcher(appliedFilters.search);
+    return (report?.products ?? []).reduce((counts, product) => {
+      const included = (!appliedFilters.categoryId || product.categoryId === appliedFilters.categoryId)
+        && (mobileSearch ? matches({ primary: [product.name], text: [product.name, product.category], identifiers: [product.code] }) : !search
+          || product.name.toLowerCase().includes(search)
+          || product.code.toLowerCase().includes(search)
+          || product.category.toLowerCase().includes(search));
+      if (included && product.status === 'Low stock') counts.low += 1;
+      if (included && product.status === 'Out of stock') counts.out += 1;
+      return counts;
+    }, { low: 0, out: 0 });
+  }, [report, appliedFilters.categoryId, appliedFilters.search, mobileSearch]);
+  const toggleStatus = (status: StockStatus) => setFilters(current => ({ ...current, status: current.status === status ? '' : status }));
+
   const displayedProducts = useMemo(() => mobileSearch ? rankSearchResults(rows, appliedFilters.search, product => ({ primary: [product.name], text: [product.name, product.category], identifiers: [product.code] })) : rows, [rows, appliedFilters.search, mobileSearch]);
 
   const summary = useMemo(() => rows.reduce((totals, product) => {
@@ -170,6 +189,8 @@ export const StockReportPage = ({ outlet, token, onSessionExpired, reportName = 
     setPage(1);
     setAppliedFilters({ ...filters, search: filters.search.trim() });
   };
+
+  useAutoApplyFilters(`${filters.categoryId}|${filters.status}`, `${appliedFilters.categoryId}|${appliedFilters.status}`, applyFilters);
 
   const resetFilters = () => {
     setFilters(initialFilters);
@@ -217,6 +238,11 @@ export const StockReportPage = ({ outlet, token, onSessionExpired, reportName = 
         <article><span><AlertTriangle /></span><div><small>Low Stock</small><strong>{summary.low}</strong></div></article>
         <article><span><PackageX /></span><div><small>Out of Stock</small><strong>{summary.out}</strong></div></article>
       </div>
+      <div className="stock-phone-status" role="group" aria-label="Stock alerts">
+        <span>{rows.length} {rows.length === 1 ? 'product' : 'products'}</span>
+        <button type="button" className="low-stock" aria-pressed={filters.status === 'Low stock'} onClick={() => toggleStatus('Low stock')}><AlertTriangle aria-hidden="true" /> Low stock <b>{statusCounts.low}</b></button>
+        <button type="button" className="out-of-stock" aria-pressed={filters.status === 'Out of stock'} onClick={() => toggleStatus('Out of stock')}><PackageX aria-hidden="true" /> Out of stock <b>{statusCounts.out}</b></button>
+      </div>
 
       <div className="bill-table-card" aria-busy={loading}>
         {loading && <div className="bill-report-state" data-inline-loading><RefreshCw className="bill-report-spinner" /><strong>Loading stock…</strong></div>}
@@ -224,7 +250,7 @@ export const StockReportPage = ({ outlet, token, onSessionExpired, reportName = 
         {!loading && !error && report && rows.length === 0 && <div className="bill-report-state"><PackageSearch /><strong>No products found.</strong><p>{report.products.length ? 'Clear some filters to see more products.' : 'This outlet has no stockable products.'}</p>{report.products.length > 0 && <button type="button" onClick={resetFilters}>Clear filters</button>}</div>}
         {!loading && !error && report && rows.length > 0 && (
           <>
-            <div className="bill-table-scroll"><table className="mobile-report-table"><thead><tr><th>Product</th><th>Category</th><th className="amount">Stock Count</th><th className="amount">Reorder Level</th><th>Status</th><th className="amount">Price</th><th className="amount">Stock Value</th></tr></thead><tbody>{displayedProducts.map((product, index) => <tr key={product.productId} className={index < (currentPage - 1) * PAGE_SIZE || index >= currentPage * PAGE_SIZE ? 'stock-print-only-row' : undefined}><td data-label="Product" data-mobile-primary="true"><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="Stock Count" className="amount"><strong className={product.tracked ? (product.currentStock <= 0 ? 'stock-count negative' : 'stock-count') : 'stock-count muted'}>{quantity(product.currentStock)}</strong></td><td data-label="Reorder Level" className="amount">{product.reorderLevel ? quantity(product.reorderLevel) : '—'}</td><td data-label="Status"><span className={`stock-status ${STATUS_CLASS[product.status]}`}>{product.status}</span></td><td data-label="Price" className="amount">{money(product.price)}</td><td data-label="Stock Value" className="amount">{product.tracked ? money(product.stockValue) : '—'}</td></tr>)}</tbody><tfoot><tr><td data-mobile-primary="true"><strong>Total</strong></td><td data-label="Category">{rows.length} products</td><td data-label="Stock Count" className="amount">{quantity(summary.totalStock)}</td><td data-label="Reorder Level" /><td data-label="Status" /><td data-label="Price" /><td data-label="Stock Value" className="amount"><strong>{money(summary.stockValue)}</strong></td></tr></tfoot></table></div>
+            <div className="bill-table-scroll"><table className="mobile-report-table"><thead><tr><th>Product</th><th>Category</th><th className="amount">Stock Count</th><th className="amount">Reorder Level</th><th>Status</th><th className="amount">Price</th><th className="amount">Stock Value</th></tr></thead><tbody>{displayedProducts.map((product, index) => <tr key={product.productId} className={index < (currentPage - 1) * PAGE_SIZE || index >= currentPage * PAGE_SIZE ? 'stock-print-only-row' : undefined}><td data-label="Product" data-mobile-primary="true" data-category={product.category}><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="Stock Count" className="amount" data-status={product.status}><strong className={product.tracked ? (product.currentStock <= 0 ? 'stock-count negative' : 'stock-count') : 'stock-count muted'}>{quantity(product.currentStock)}</strong></td><td data-label="Reorder Level" className="amount">{product.reorderLevel ? quantity(product.reorderLevel) : '—'}</td><td data-label="Status"><span className={`stock-status ${STATUS_CLASS[product.status]}`}>{product.status}</span></td><td data-label="Price" className="amount">{money(product.price)}</td><td data-label="Stock Value" className="amount" data-price={money(product.price)}>{product.tracked ? money(product.stockValue) : '—'}</td></tr>)}</tbody><tfoot><tr><td data-mobile-primary="true"><strong>Total</strong></td><td data-label="Category">{rows.length} products</td><td data-label="Stock Count" className="amount">{quantity(summary.totalStock)}</td><td data-label="Reorder Level" /><td data-label="Status" /><td data-label="Price" /><td data-label="Stock Value" className="amount"><strong>{money(summary.stockValue)}</strong></td></tr></tfoot></table></div>
             <div className="bill-pagination"><span>Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, rows.length)} of {rows.length}</span><div><button type="button" aria-label="Previous stock report page" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft /></button><strong aria-live="polite">Page {currentPage} of {totalPages}</strong><button type="button" aria-label="Next stock report page" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}><ChevronRight /></button></div></div>
           </>
         )}

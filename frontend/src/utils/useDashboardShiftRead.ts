@@ -59,7 +59,7 @@ export function useDashboardShiftRead({ outletId, token, day, enabled, reload, o
         if (response.status === 401) { onUnauthorized(); return; }
         if (!response.ok || result?.success === false || !validSnapshot(result?.data, day)) {
           setSnapshot(previous => ({ ...previous, data: response.status === 403 || response.status === 404 ? null : previous.data,
-            error: typeof result?.message === 'string' && result.message.trim() ? result.message : 'Unable to load valid shift data.' }));
+            error: response.status === 404 ? '' : typeof result?.message === 'string' && result.message.trim() ? result.message : 'Unable to load valid shift data.' }));
           return;
         }
         setSnapshot({ scope, data: result.data, loading: false, error: '', updated: Date.now() });

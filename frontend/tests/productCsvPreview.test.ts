@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileSelectionError, MAX_FILE_BYTES, MAX_PRODUCT_ROWS, parseProductCsv, PRODUCT_COLUMNS } from '../src/pages/productCsvPreview.ts';
+import { fileSelectionError, MAX_FILE_BYTES, MAX_PRODUCT_ROWS, parseProductCsv, PRODUCT_COLUMNS, PRODUCT_UNIT_NAMES, productUnitId } from '../src/pages/productCsvPreview.ts';
 
 const sample = ['AFGHANI_TAND', 'AFGHANI_TAND', '500', '500', '0', '0', 'TANDDOR_STASTER', '1', '0', '0', 'number', '0', 'no', '1'];
 const encode = (cells: readonly string[], delimiter = ',') => cells.map(cell => `"${cell.replaceAll('"', '""')}"`).join(delimiter);
@@ -216,11 +216,22 @@ test('prohibited content in extra cells or behind header errors is not discarded
   assert.throws(() => parseProductCsv(sheet([sample, later], ',', headers)), /preview blocked.*row 3/);
 });
 
-test('decimal points are blocked by the content rule while valid zero values remain accepted', () => {
+test('decimal numbers such as 120.00 are accepted in numeric columns', () => {
   const decimal = [...sample];
-  decimal[2] = '0.50';
-  assert.throws(() => parseProductCsv(sheet([decimal])), /Default Price.*prohibited character "\."/);
+  decimal[2] = '120.00'; decimal[3] = '120.00'; decimal[4] = '150.50'; decimal[5] = '99.5';
+  const preview = parseProductCsv(sheet([decimal]));
+  assert.deepEqual(preview.rows[0]?.cells, decimal);
+  assert.deepEqual(preview.rows[0]?.errors, []);
   assert.deepEqual(parseProductCsv(sheet()).rows[0]?.cells, sample);
+});
+
+test('decimal points remain blocked in text columns and in malformed numbers', () => {
+  const name = [...sample];
+  name[0] = 'BAD.NAME';
+  assert.throws(() => parseProductCsv(sheet([name])), /Product Name.*prohibited character "\."/);
+  const malformed = [...sample];
+  malformed[2] = '1.2.3';
+  assert.throws(() => parseProductCsv(sheet([malformed])), /Default Price.*prohibited character "\."/);
 });
 
 test('the four supplied product names pass with original spaces, zero values, no and number', () => {
@@ -319,5 +330,19 @@ test('headers and Unit Type accept upper, lower and mixed case in both upload mo
   for (const unit of ['number', 'Number', 'NUMBER']) {
     assert.deepEqual(parseProductCsv(sheet([[...row.slice(0, 10), unit, ...row.slice(11), '120']], ',', [...PRODUCT_COLUMNS, 'AC Table']), 'premises').rows[0]!.errors, []);
   }
-  assert.ok(parseProductCsv(sheet([[...row.slice(0, 10), 'kg', ...row.slice(11), '120']], ',', [...PRODUCT_COLUMNS, 'AC Table']), 'premises').rows[0]!.errors.some(issue => issue.column === 'Unit Type'));
+  for (const unit of ['kg', 'Liters', 'ML', 'pcs', 'Dozen', 'gm']) {
+    assert.deepEqual(parseProductCsv(sheet([[...row.slice(0, 10), unit, ...row.slice(11), '120']], ',', [...PRODUCT_COLUMNS, 'AC Table']), 'premises').rows[0]!.errors, []);
+  }
+  for (const unit of ['carton', '', 'kg2']) {
+    assert.ok(parseProductCsv(sheet([[...row.slice(0, 10), unit, ...row.slice(11), '120']], ',', [...PRODUCT_COLUMNS, 'AC Table']), 'premises').rows[0]!.errors.some(issue => issue.column === 'Unit Type'));
+  }
+});
+
+test('Unit Type names, plurals and short forms resolve to the existing POS unit ids', () => {
+  PRODUCT_UNIT_NAMES.forEach((name, id) => {
+    assert.equal(productUnitId(name), id); assert.equal(productUnitId(name.toUpperCase()), id); assert.equal(productUnitId(` ${name.toLowerCase()} `), id);
+  });
+  const aliases: [string, number][] = [['kg', 0], ['KGS', 0], ['litre', 1], ['Liters', 1], ['ltr', 1], ['nos', 2], ['ml', 3], ['Boxes', 4], ['tins', 5], ['jars', 6], ['bottles', 7], ['gm', 8], ['grams', 8], ['metre', 9], ['doz', 10], ['bags', 11], ['pcs', 12], ['Pieces', 12]];
+  for (const [value, id] of aliases) assert.equal(productUnitId(value), id, value);
+  for (const value of ['', 'carton', 'packet', 'no', undefined]) assert.equal(productUnitId(value), null, String(value));
 });

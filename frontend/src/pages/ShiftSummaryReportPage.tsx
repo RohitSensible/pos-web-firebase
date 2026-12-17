@@ -3,6 +3,7 @@ import { useDataLoading } from '../utils/useDataLoading.ts';
 import { dashboardShiftStatus } from '../../../shared/shiftStatus.ts';
 import { downloadReportExcel, sumPayments } from '../utils/reportExcel.ts';
 import { ReportMonthInput } from './ReportMonthInput.tsx';
+import { useAutoApplyFilters } from './useAutoApplyFilters.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ShiftRecord } from './shiftReportTypes.ts';
 import { ShiftDetailsDialog } from './ShiftDetailsDialog.tsx';
@@ -73,6 +74,7 @@ function endLabel(shift: ShiftRecord): string {
 function cashInHand(shift: ShiftRecord): number {
   return shift.openingAmt + shift.cashSale - shift.expCash;
 }
+
 
 export const ShiftSummaryReportPage = ({ outlet, token, onSessionExpired, reportName = 'Shift Summary Report' }: ShiftSummaryReportPageProps) => {
   const initialFilters = useMemo<ShiftFilters>(() => ({
@@ -153,8 +155,22 @@ export const ShiftSummaryReportPage = ({ outlet, token, onSessionExpired, report
       return;
     }
     setValidationError('');
-    setAppliedFilters({ ...filters, shiftNo: shiftNo ? String(Number(shiftNo)) : '', deviceId: filters.deviceId.trim() });
+    const next = { ...filters, shiftNo: shiftNo ? String(Number(shiftNo)) : '', deviceId: filters.deviceId.trim() };
+    // Filters already apply on change; re-applying the same values would only restart the read.
+    if (next.month === appliedFilters.month && next.shiftNo === appliedFilters.shiftNo && next.deviceId === appliedFilters.deviceId) return;
+    setAppliedFilters(next);
   };
+
+  // A newly chosen month shows at once (keeping any applied shift and device filters); there is no Apply button.
+  const changeMonth = (value: string) => {
+    setFilters(current => ({ ...current, month: value }));
+    if (!monthDateRange(value).startDate) return;
+    setValidationError('');
+    setAppliedFilters(current => ({ ...current, month: value }));
+  };
+
+  // Shift number and device ID apply shortly after typing stops.
+  useAutoApplyFilters(`${filters.shiftNo.trim()}|${filters.deviceId.trim()}`, `${appliedFilters.shiftNo}|${appliedFilters.deviceId}`, applyFilters, 500);
 
   const resetFilters = () => {
     const reset = { ...initialFilters, month: currentMonthId() };
@@ -219,7 +235,7 @@ export const ShiftSummaryReportPage = ({ outlet, token, onSessionExpired, report
       </div>
 
       <div className="bill-report-filters">
-        <label><span>Month / Year</span><ReportMonthInput aria-label="Month and year" value={filters.month} onChange={value => setFilters(current => ({ ...current, month: value }))} /></label>
+        <label><span>Month / Year</span><ReportMonthInput aria-label="Month and year" value={filters.month} onChange={changeMonth} /></label>
         <label><span>Shift No.</span><input type="text" inputMode="numeric" value={filters.shiftNo} onChange={event => setFilters(current => ({ ...current, shiftNo: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }} placeholder="All shifts" /></label>
         <label><span>Device ID</span><input value={filters.deviceId} onChange={event => setFilters(current => ({ ...current, deviceId: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }} placeholder="All devices" /></label>
         <div className="bill-filter-buttons"><button type="button" className="apply" onClick={applyFilters}><Filter /> Apply</button><button type="button" onClick={resetFilters}><X /> Reset</button></div>

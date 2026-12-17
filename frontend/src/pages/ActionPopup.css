@@ -19,6 +19,7 @@
 .action-popup.action-success > .modal-body { align-items: center; text-align: center; }
 .action-success .success-checkmark { display: grid; place-items: center; width: 60px; height: 60px; border: 1px solid var(--dialog-success-border); border-radius: 50%; background: var(--dialog-success-tint); color: var(--dialog-success-indicator); }
 .action-success .success-message { margin: 0; }
+.action-success .success-detail { margin: 6px 0 0; font-size: 13px; line-height: 1.45; opacity: .8; }
 .action-popup.action-success .success-done { width: 100%; border: 1px solid var(--dialog-action-success); background: var(--dialog-action-success); color: var(--dialog-action-foreground); }
 .action-popup.action-success .success-done:hover { background: var(--dialog-action-success-hover); }
 @media print { .action-popup { display: none !important; } }

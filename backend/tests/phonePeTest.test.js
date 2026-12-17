@@ -13,11 +13,13 @@ const devices = [
     { id: 'doc-a', data: { deviceId: 'bb-active', active: true, outletId: 'shop' } },
     { id: 'doc-c', data: { deviceId: 'aa-active', active: true, outletId: 'shop' } },
 ];
+// OUTLET records by ID (read-only); tests set a dealerCode here.
+const outletRecords = {};
 const writes = [];
 const db = {
     collection(name) {
         return {
-            doc: (id) => ({ get: async () => ({ data: () => (name === 'USER_PROFILE' ? profiles[id] : undefined) }), set: async () => { writes.push(name); }, update: async () => { writes.push(name); } }),
+            doc: (id) => ({ get: async () => ({ data: () => (name === 'USER_PROFILE' ? profiles[id] : name === 'OUTLET' ? outletRecords[id] : undefined) }), set: async () => { writes.push(name); }, update: async () => { writes.push(name); } }),
             where: (_field, _op, value) => ({ select: () => ({ get: async () => ({
                         docs: (name === 'DEVICE' ? devices : []).filter(device => device.data.outletId === value).map(device => ({ id: device.id, data: () => device.data }))
                     }) }) }),
@@ -67,7 +69,7 @@ test('live mode sends the documented requests and maps payment states', async ()
         assert.equal(sent.url, `${PROVIDER}/offline/paymentLink`);
         const transactionId = sent.body.transactionId;
         assert.match(transactionId, /^\d{16}$/);
-        assert.deepEqual(sent.body, { merchantId: 'SENSIBLECONNECTUATV1', transactionId, merchantOrderId: transactionId, amount: 3000,
+        assert.deepEqual(sent.body, { merchantId: 'SENSIBLECONNECTUATV1', transactionId, merchantOrderId: transactionId, amount: 300000,
             storeId: 'TESTSTORE1', terminalId: 'testterminal1', intentExpiryInSeconds: 1800, solutionType: 'PAY_LINK', customerPhoneNumber: '9820000001' });
         assert.equal(link.body.data.transactionId, transactionId);
         statusReplies = [
@@ -78,15 +80,16 @@ test('live mode sends the documented requests and maps payment states', async ()
         const pending = await call('/payment-status', { attempt: link.body.attempt });
         assert.equal(pending.body.data.paymentState, 'PENDING');
         assert.deepEqual(providerCalls.at(-1), { url: `${PROVIDER}/offline/paymentLink/status`, body: { merchantId: 'SENSIBLECONNECTUATV1', transactionId,
-                amount: 3000, outletId: 'shop', userId: 'firebase-uid-1', serial: 'aa-active', duration: '180' } });
+                amount: 300000, outletId: 'shop', userId: 'firebase-uid-1', serial: 'aa-active', duration: '180' } });
         const outage = await call('/payment-status', { attempt: link.body.attempt });
         assert.equal(outage.status, 502, 'provider outage is temporary for the client');
         const done = await call('/payment-status', { attempt: link.body.attempt });
         assert.equal(done.body.data.paymentState, 'COMPLETED');
         assert.equal(done.body.data.transactionId, transactionId);
-        // Gold plan: amount and duration as confirmed (as-is, days).
-        await call('/payment-link', { planId: 'gold' });
-        assert.equal(providerCalls.at(-1).body.amount, 5800);
+        // Gold plan: amount in paise (₹5,800 -> 580000), duration in days.
+        const goldLink = await call('/payment-link', { planId: 'gold' });
+        assert.equal(providerCalls.at(-1).body.amount, 580000);
+        assert.equal(goldLink.body.data.amount, 5800, 'client still gets rupees');
         // Provider error or missing link: no attempt is returned.
         linkReply = { status: 200, body: { success: false, code: 'BAD_REQUEST', message: 'Invalid merchant' } };
         const bad = await call('/payment-link', { planId: 'silver' });
@@ -154,7 +157,7 @@ test('local-only ₹1 override applies only to the 180-day plan, only locally, a
     for (const value of ['100', '0', 'true', ''])
         assert.equal(amounts({ PHONEPE_LOCAL_SILVER_RUPEES: value }), 'silver:180:3000|gold:365:5800', `ignored for "${value}"`);
     assert.equal(amounts({}), 'silver:180:3000|gold:365:5800', 'configured amount unchanged after overrides');
-    // UI list and payment-link request use the same ₹1 (rupees, as the integration sends 3000 for ₹3,000). Mocked provider only.
+    // UI list and payment-link request use the same ₹1 (rupees, shown to the client; sent to PhonePe as 100 paise). Mocked provider only.
     process.env.PHONEPE_LOCAL_SILVER_RUPEES = '1';
     const { call, close } = await server();
     try {
@@ -170,8 +173,8 @@ test('local-only ₹1 override applies only to the 180-day plan, only locally, a
         const silver = await call('/payment-link', { planId: 'silver' });
         const gold = await call('/payment-link', { planId: 'gold' });
         assert.equal(silver.body.data.amount, 1);
-        assert.equal(providerCalls[before].body.amount, 1, 'mocked payment-link request sends 1 (rupees) for the 180-day plan');
-        assert.equal(providerCalls[before + 1].body.amount, 5800, '1-year plan unchanged');
+        assert.equal(providerCalls[before].body.amount, 100, 'mocked payment-link request sends 100 paise (₹1) for the 180-day plan');
+        assert.equal(providerCalls[before + 1].body.amount, 580000, '1-year plan unchanged (₹5,800 in paise)');
         assert.equal(gold.body.data.amount, 5800);
         assert.deepEqual(writes, [], 'no Firestore writes');
     }
@@ -180,6 +183,28 @@ test('local-only ₹1 override applies only to the 180-day plan, only locally, a
         delete process.env.PHONEPE_LOCAL_SILVER_RUPEES;
         delete process.env.PHONEPE_TEST_MODE;
         delete process.env.PHONEPE_PAY_API_BASE;
+    }
+});
+test('outlets under a dealer (any dealerCode) get no plans and no payment link; others are unaffected', async () => {
+    const { call, close } = await server();
+    try {
+        outletRecords.shop = { dealerCode: '  SENBIZ ' };
+        const before = providerCalls.length;
+        const plans = await call('/plans');
+        assert.equal(plans.status, 403);
+        assert.match(plans.body.message, /dealer/i);
+        const link = await call('/payment-link', { planId: 'silver', outcome: 'success' });
+        assert.equal(link.status, 403);
+        assert.equal(providerCalls.length, before, 'no provider call for a dealer outlet');
+        outletRecords.shop = { dealerCode: '   ' };
+        assert.equal((await call('/plans')).status, 200, 'blank dealer code is not a dealer');
+        delete outletRecords.shop;
+        assert.equal((await call('/plans')).status, 200, 'no dealer code: plans as before');
+        assert.deepEqual(writes, [], 'no Firestore writes');
+    }
+    finally {
+        delete outletRecords.shop;
+        await close();
     }
 });
 //# sourceMappingURL=phonePeTest.test.js.map

@@ -111,6 +111,9 @@ button { font: inherit; }
 
 .nav-group-title > span { display: flex; align-items: center; gap: 10px; }
 .nav-group-title svg { width: 14px; height: 14px; }
+/* Support-only Outlet Access: a direct link styled like the section headings. */
+.dashboard-sidebar button.outlet-access-nav-link { width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+.dashboard-sidebar button.outlet-access-nav-link.active { color: var(--blue); }
 .nav-group-title > svg { width: 12px; color: #667085; }
 .masters-group .nav-group-title { color: #343832; }
 
@@ -734,10 +737,25 @@ button { font: inherit; }
   .page-hero .shift-pill { min-height: 44px; max-width: 100%; padding: 8px 12px; font-size: 12px; }
   .page-hero .hero-actions .dashboard-date-picker { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 0 10px; }
   .page-hero .dashboard-date-picker .report-date-trigger { min-height: 44px; }
-  .dashboard-primary > .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Date picker sits in the hero's top-right corner; the outlet name wraps around it, then uses the full width. */
+  .dashboard-workspace > .page-hero:has(> .dashboard-outlet-heading) { --hero-date-width: 136px; --hero-date-height: 36px; position: relative; padding: 10px 12px; }
+  .dashboard-workspace > .page-hero > .dashboard-outlet-heading { margin-bottom: 8px; }
+  /* One reserved corner for the whole heading: name and branch lines wrap beside the picker without a tall gap. */
+  .dashboard-workspace > .page-hero > .dashboard-outlet-heading::before { content: ''; float: right; width: calc(var(--hero-date-width) + 8px); height: var(--hero-date-height); }
+  :root .dashboard-workspace > .page-hero:has(> .dashboard-outlet-heading) > .dashboard-outlet-heading > h1 { display: block; padding-left: 28px; }
+  :root .dashboard-workspace > .page-hero:has(> .dashboard-outlet-heading) > .dashboard-outlet-heading > h1 > svg { margin: 0 8px 0 -28px; vertical-align: -3px; }
+  .dashboard-workspace > .page-hero > .dashboard-outlet-heading + .hero-actions .dashboard-date-picker { position: absolute; top: 10px; right: 12px; box-sizing: border-box; width: var(--hero-date-width); min-height: var(--hero-date-height); padding: 0 8px; justify-content: center; }
+  .dashboard-workspace > .page-hero > .dashboard-outlet-heading + .hero-actions .dashboard-date-picker .report-date-trigger { min-height: var(--hero-date-height); }
+  .dashboard-primary > .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
   .kpi-grid > .kpi-card.cyan { order: 0; }
   .kpi-grid > .kpi-card.green { order: 1; }
   .kpi-grid > .kpi-card.muted { order: 2; grid-column: auto; }
+  .dashboard-primary > .kpi-grid > .kpi-card { min-width: 0; padding: 12px; }
+  .dashboard-primary .kpi-card-topline { gap: 6px; font-size: 11px; line-height: 1.3; }
+  .dashboard-primary .kpi-card-topline > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .dashboard-primary .kpi-card-topline > .kpi-icon { flex: 0 0 32px; width: 32px; height: 32px; }
+  .dashboard-primary .kpi-card-topline > .kpi-icon svg { width: 18px; }
+  .dashboard-primary .kpi-card > strong { min-width: 0; font-size: clamp(16px, 5vw, 22px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .payment-section .payment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .payment-grid > .payment-tile { min-width: 0; }
   .payment-grid > .payment-tile:first-child,
@@ -798,4 +816,18 @@ button { font: inherit; }
   .nav-group-title { min-height: 32px; }
   .nav-group-items button { min-height: 32px; padding: 6px 12px 6px 36px; }
   .nav-group-items button:hover { transform: none; }
+}
+
+/* Phone only: the page root (html/body) is near-black by default, which shows as a black band
+   below the page when the on-screen keyboard opens or the page over-scrolls. Match it to the
+   screen behind each page. Colors only; desktop and tablet are untouched. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  html:has(.retail-dashboard-shell), html:has(.retail-dashboard-shell) > body { background: #f5f7f9; }
+  :root[data-theme="dark"]:has(.retail-dashboard-shell), :root[data-theme="dark"]:has(.retail-dashboard-shell) > body { background: #101722; }
+  html:has(.outlet-selection-page):not(:has(.retail-dashboard-shell)), html:has(.outlet-selection-page):not(:has(.retail-dashboard-shell)) > body { background: #f5f7fa; }
+  :root[data-theme="dark"]:has(.outlet-selection-page):not(:has(.retail-dashboard-shell)), :root[data-theme="dark"]:has(.outlet-selection-page):not(:has(.retail-dashboard-shell)) > body { background: #101722; }
+  html:has(.crm-login-page):not(:has(.retail-dashboard-shell, .outlet-selection-page)), html:has(.crm-login-page):not(:has(.retail-dashboard-shell, .outlet-selection-page)) > body { background: #f8f6f6; }
+  /* The screen stays fixed: no rubber-band bounce past the top or bottom, which revealed the page
+     root behind the app and pulled the sticky header out of place. In-page scrolling is unchanged. */
+  html, body { overscroll-behavior-y: none; }
 }

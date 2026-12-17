@@ -82,3 +82,18 @@
   .employees-page .employees-search-controls .btn-secondary { min-height: 44px; }
   .employees-page .employees-search-field input { min-height: 44px; }
 }
+
+/* Compact phone employee card: name with a small Delete in the top-right corner, then two-column details.
+   Tapping the card opens Edit (existing row behaviour), so the separate Edit button is hidden on phones only.
+   Tablet and desktop are unchanged. An invisible ::before keeps Delete easy to tap. */
+@media screen and (max-width: 600px), screen and (max-width: 1024px) and (max-height: 500px) {
+  .employees-page .mobile-record-table > tbody > tr:not(:has(> td[colspan])) { position: relative; gap: 6px 12px; padding: 12px; cursor: pointer; }
+  .employees-page .mobile-record-table > tbody > tr > td { gap: 1px; }
+  .employees-page .mobile-record-table td.mobile-record-name { justify-content: center; min-height: 32px; padding-right: 100px; font-size: 16px; line-height: 1.3; }
+  .employees-page .mobile-record-table td.mobile-record-name::before { display: none; }
+  .employees-page .mobile-record-table td.mobile-record-actions { position: absolute; top: 12px; right: 12px; width: auto; padding: 0; border-top: 0; }
+  .employees-page .mobile-record-actions > div { flex-wrap: nowrap; width: auto; }
+  .employees-page .mobile-record-actions .mobile-record-edit { display: none; }
+  .employees-page .mobile-record-actions .master-delete-button { position: relative; flex: 0 0 auto; min-width: 0; min-height: 32px; height: 32px; padding: 0 12px; gap: 6px; font-size: 13px; }
+  .employees-page .mobile-record-actions .master-delete-button::before { content: ''; position: absolute; inset: -6px 0; }
+}

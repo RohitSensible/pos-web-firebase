@@ -109,7 +109,8 @@ void (async () => {
 
   button('Remove File').click(); select(PREMISES_PRODUCT_COLUMNS, true);
   await until(() => document.querySelector('tbody')?.textContent?.includes('Premises must not be blank'), 'blank premises validation');
-  assert(document.querySelector('tbody')?.textContent?.includes('Row 3'), 'blank premises error identifies spreadsheet row');
+  const blankRow = [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')].find(tr => tr.textContent?.includes('Premises must not be blank'));
+  assert(blankRow?.cells[0]?.title === 'Excel row 3' && blankRow.cells[0].textContent === '2', 'blank premises error identifies its row (product 2, Excel row 3)');
   button('Remove File').click(); select(PRODUCT_COLUMNS);
   await until(() => document.querySelector('[role=alert]')?.textContent?.includes('Missing headers: Premises'), '14-column file rejected');
   assert(button('Confirm Upload').disabled, '14-column file cannot confirm in premises mode');

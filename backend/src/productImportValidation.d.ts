@@ -29,6 +29,20 @@ export declare function validateProductImport(source: string, categories: Import
         errors: import("../../frontend/src/pages/productCsvPreview.js").RowIssue[];
     }[];
     documents: ImportDocument[];
+    duplicates?: never;
+} | {
+    canUpload: boolean;
+    categoryChecked: boolean;
+    headerErrors: string[];
+    rows: {
+        rowNumber: number;
+        errors: import("../../frontend/src/pages/productCsvPreview.js").RowIssue[];
+    }[];
+    documents: ImportDocument[];
+    duplicates: {
+        rowNumber: number;
+        duplicateOf: number;
+    }[];
 };
 export interface ImportValidationDependencies {
     readProfile: (id: string) => Promise<Record<string, unknown> | undefined>;
@@ -61,6 +75,20 @@ export declare function checkAuthorizedProductImport(profileId: string | null, o
                 errors: import("../../frontend/src/pages/productCsvPreview.js").RowIssue[];
             }[];
             documents: ImportDocument[];
+            duplicates?: never;
+        } | {
+            canUpload: boolean;
+            categoryChecked: boolean;
+            headerErrors: string[];
+            rows: {
+                rowNumber: number;
+                errors: import("../../frontend/src/pages/productCsvPreview.js").RowIssue[];
+            }[];
+            documents: ImportDocument[];
+            duplicates: {
+                rowNumber: number;
+                duplicateOf: number;
+            }[];
         };
     };
 }>;

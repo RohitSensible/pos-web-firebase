@@ -3,6 +3,7 @@ import { useMobileSearch, rankSearchResults } from '../utils/useMobileSearch.ts'
 import { useDataLoading } from '../utils/useDataLoading.ts';
 import { downloadReportExcel } from '../utils/reportExcel.ts';
 import { useReportSearch } from './useReportSearch.ts';
+import { useAutoApplyFilters } from './useAutoApplyFilters.ts';
 import { ReportDateInput } from './ReportDateInput.tsx';
 import { reportDateError } from './reportDates.ts';
 import { useEffect, useMemo, useState } from 'react';
@@ -130,6 +131,8 @@ export const StockInOutReportPage = ({ outlet, token, onSessionExpired, reportNa
     setAppliedFilters({ ...filters, search: filters.search.trim() });
   };
 
+  useAutoApplyFilters(`${filters.startDate}|${filters.endDate}`, `${appliedFilters.startDate}|${appliedFilters.endDate}`, applyFilters);
+
   const resetFilters = () => {
     const reset = { startDate: todayId(), endDate: todayId(), direction: appliedFilters.direction, search: '' };
     setFilters(reset);
@@ -202,7 +205,7 @@ export const StockInOutReportPage = ({ outlet, token, onSessionExpired, reportNa
           <colgroup><col className="stock-col-products" /><col className="stock-col-type" /><col className="stock-col-quantity" /><col className="stock-col-price" /><col className="stock-col-supplier" /><col className="stock-col-date" /></colgroup>
           <thead><tr><th>Product Name</th><th>Type</th><th className="amount">Quantity</th><th className="amount">Price</th><th>Supplier</th><th>Date / Time</th></tr></thead>
           <tbody>{rows.map(entry => <tr key={entry.documentId} tabIndex={0} aria-label={`View stock transaction ${entry.transactionNo}`} onClick={() => setSelectedMovement(entry)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedMovement(entry); } }}>
-            <td data-label="Product Name" data-mobile-primary="true"><strong>{entry.items.map(item => item.name).join(', ') || '—'}</strong><small>Goods received no.: {entry.transactionNo || '—'}</small></td><td data-label="Type">{entry.type}</td><td data-label="Quantity" className="amount">{quantity(entry.quantity)}</td><td data-label="Price" className="amount"><strong>{money(entry.finalTotal)}</strong></td><td data-label="Supplier">{entry.supplier || '—'}</td><td data-label="Date / Time">{dateTime(entry.createdDate)}</td>
+            <td data-label="Product Name" data-mobile-primary="true" data-supplier={entry.supplier || '—'} data-date={dateTime(entry.createdDate)}><strong>{entry.items.map(item => item.name).join(', ') || '—'}</strong><small>Goods received no.: {entry.transactionNo || '—'}</small></td><td data-label="Type">{entry.type}</td><td data-label="Quantity" className="amount">{quantity(entry.quantity)}</td><td data-label="Price" className="amount"><strong>{money(entry.finalTotal)}</strong></td><td data-label="Supplier">{entry.supplier || '—'}</td><td data-label="Date / Time">{dateTime(entry.createdDate)}</td>
           </tr>)}</tbody>
           <tfoot><tr><td data-mobile-primary="true"><strong>Total {directionLabel}</strong></td><td data-label="Type">{report.summary.totalTransactions} transactions</td><td data-label="Quantity" className="amount">{quantity(isIn ? report.summary.stockInQuantity : report.summary.stockOutQuantity)}</td><td data-label="Price" className="amount"><strong>{money(report.summary.totalAmount)}</strong></td><td colSpan={2} /></tr></tfoot>
         </table></div>
